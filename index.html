@@ -269,7 +269,7 @@ function sbStore(sb){
     async saveContacts(code,data){adm(ok(await sb.rpc('save_contacts',{p_code:code||'',p_data:data})))}};
 }
 function localStore(){
-  const K='p1440-live-winter-v22';
+  const K='p1440-live-winter-v23';
   const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
   const persist=()=>{try{localStorage.setItem(K,JSON.stringify({cfg:S.cfg,matches:S.matches}))}catch(e){}};
   return{kind:'local',
@@ -456,7 +456,8 @@ function standings(p){const k='st:'+p.id;if(k in memo)return memo[k];memo[k]={ro
       if(w==='A'){A.sw++;B.sl++;a2++}else{B.sw++;A.sl++;b2++}if(a2===2||b2===2)break}});
   const ratio=x=>x.sl===0?(x.sw>0?1e9:0):x.sw/x.sl;
   const h2h=(x,y)=>{const r=res.find(r=>r&&((r.a===x.id&&r.b===y.id)||(r.a===y.id&&r.b===x.id)));return r?(r.winner===x.id?-1:1):0};
-  const rest=(x,y)=>(ratio(y)-ratio(x))||((y.pf-y.pa)-(x.pf-x.pa))||(x.seed-y.seed);
+  const pr=x=>x.pa===0?(x.pf>0?1e9:0):x.pf/x.pa;
+  const rest=(x,y)=>(ratio(y)-ratio(x))||(pr(y)-pr(x))||(x.seed-y.seed);
   let rows=Object.values(st);
   if(complete){
     if(p.format==='mod'){const r3=res[2],r4=res[3];const mids=[st[r4.loser],st[r3.winner]].sort((x,y)=>h2h(x,y)||rest(x,y));rows=[st[r4.winner],...mids,st[r3.loser]]}
@@ -723,7 +724,7 @@ function render(){if(typing()){pendingRender=true;return}pendingRender=false;bum
   if(S.view==='signin'){app.innerHTML=vGate();renderModal();return}
   document.body.classList.toggle('ro',!canScore());
   loadContacts();
-  {const t=0;}app.innerHTML=(realAdmin()&&C().adminHash&&viewAs()!=='admin'?`<div class="vbar"><span>👁 Viewing as <b>${viewAs()==='scorer'?'a scorer':'the public'}</b></span><div class="sp"></div><button class="btn" data-act="viewas" data-v="admin">Back to Admin</button></div>`:'')+({home:vHome,courts:vCourts,score:vScore,work:vWork,stats:vStats,insights:vInsights,setup:vSetup,team:vTeam}[S.view]||vHome)();renderModal();tick();{const pt=document.querySelector('.ptabs button.on');if(pt&&pt.parentElement.scrollWidth>pt.parentElement.clientWidth)pt.parentElement.scrollLeft=Math.max(0,pt.offsetLeft-pt.parentElement.offsetLeft-40)}const g1=document.querySelector('.gwrap');if(g1){if(keep){g1.scrollLeft=keep[0];g1.scrollTop=keep[1]}else{const n=g1.querySelector('.gnow');if(n)g1.scrollTop=Math.max(0,parseFloat(n.style.top)*(S.gz||1)-120)}}}
+  {const t=0;}app.innerHTML=({home:vHome,courts:vCourts,score:vScore,work:vWork,stats:vStats,insights:vInsights,setup:vSetup,team:vTeam}[S.view]||vHome)();renderModal();tick();{const pt=document.querySelector('.ptabs button.on');if(pt&&pt.parentElement.scrollWidth>pt.parentElement.clientWidth)pt.parentElement.scrollLeft=Math.max(0,pt.offsetLeft-pt.parentElement.offsetLeft-40)}const g1=document.querySelector('.gwrap');if(g1){if(keep){g1.scrollLeft=keep[0];g1.scrollTop=keep[1]}else{const n=g1.querySelector('.gnow');if(n)g1.scrollTop=Math.max(0,parseFloat(n.style.top)*(S.gz||1)-120)}}}
 
 function scoreCells(mi,side){const m=mi.m;if(!m)return'<td class="s"></td><td class="s"></td><td class="s"></td>';const k=side==='A'?0:1;
   if(m.forfeit)return`<td class="s" colspan="3">${m.forfeit===side?'FFT':'W'}</td>`;
@@ -877,6 +878,10 @@ function callBtn(id){if(!isAdmin()||!S.contacts||!S.contacts.teams||!S.contacts.
 function callLinks(id){const L=(S.contacts&&S.contacts.teams&&S.contacts.teams[id])||[];return L.map(p=>{const pl=telHref(p.phone),pa=telHref(p.parent);
   return`<div class="b" style="margin-top:6px">${esc(p.name)}</div><div class="ctl">${pl?`<a href="${pl}">📞 Player · ${esc(fmtPhone(p.phone))}</a>`:'<span class="sm mut">No player phone</span>'}${pa&&p.parent.replace(/\D/g,'')!==String(p.phone||'').replace(/\D/g,'')?`<a class="par" href="${pa}">📞 Parent · ${esc(fmtPhone(p.parent))}</a>`:pa&&!pl?`<a class="par" href="${pa}">📞 Parent · ${esc(fmtPhone(p.parent))}</a>`:''}</div>`}).join('')}
 function contactsCard(id){if(!callBtn(id))return'';return`<div class="card"><h2>Contacts <span class="sm mut" style="font-weight:600">· admin only</span></h2>${callLinks(id)}</div>`}
+function tieNote(p){const f=p.format;const R='set ratio (sets won ÷ sets lost), then point ratio (points scored ÷ points allowed), then original seed';
+  let t='';if(f==='mod')t=`The Winners match winner finishes 1st and the Losers match loser finishes 4th. The two 1-1 teams don’t play each other, so 2nd vs 3rd goes to ${R}.`;
+  else if(f==='rr'||f==='rr4'||f==='rr5')t=`Most wins finishes highest. 2 teams tied: the winner of their match. 3 or more tied: ${R}.`;
+  if(!t)return'';const open=S.tn===p.id;return`<div class="sm" style="margin:8px 2px 4px"><span class="tlink" data-act="tntog" data-id="${p.id}">${open?'▾':'›'} How ties are broken</span>${open?`<div class="mut" style="margin-top:4px">${t}</div>`:''}</div>`}
 function sponsMini(){const L=spons();if(!L.length)return'';return`<div class="spm">${L.map(x=>{const inner=x.img?`<img src="${esc(x.img)}" alt="${esc(x.name||'')}" onerror="spErr(this)">`:`<span class="wm">${esc(x.name)}</span>`;return x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener" data-trk="${esc((x.name||'Partner')+' logo')}">${inner}</a>`:`<span>${inner}</span>`}).join('')}</div>`}
 function sponsBar(label){const it=sponsItems();return it?`<div class="spons">${label?`<div class="lb">${esc(label)}</div>`:''}${it}</div>`:''}
 function poolCard(p){let h='';const AM=allMatches().filter(mi=>mi.p.id===p.id);const done=AM.filter(mi=>mi.st==='final').length;const live=AM.some(mi=>mi.st==='live');const st=standings(p);
@@ -977,10 +982,10 @@ function vPools(dv,only){const E=estimates();const rounds=[...new Set(P().map(p=
       if(p.format==='bracket'){h+=bracketView(p)+'</div>';return}
       if(p.format==='de'){h+=deView(p)+'</div>';return}
       if(p.format==='cons'){h+=listView(p)+'</div>';return}
-      h+=`<table class="st"><tr><th></th><th>Team</th><th class="n">W-L</th><th class="n">Sets</th><th class="n">+/-</th></tr>`;
+      h+=`<table class="st"><tr><th></th><th>Team</th><th class="n">W-L</th><th class="n">Sets</th><th class="n">Pt ratio</th></tr>`;
       if(!st.rows.length)for(let i=0;i<psize(p);i++)h+=`<tr><td class="mut">${i+1}</td><td class="mut">${esc(slotLabel(p,i))}</td><td></td><td></td><td></td></tr>`;
-      st.rows.forEach(x=>{h+=`<tr class="${x.id===S.hl?'hl':''}"><td class="b">${x.place?ord(x.place):'<span class="mut">'+x.seed+'</span>'}</td><td><span class="tlink" data-act="team" data-id="${x.id}">${esc(tname(x.id))}</span>${callBtn(x.id)}<br>${tmeta(x.id)}${tmeta(x.id)?'<br>':''}${teamStatus(x.id)}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.sw}-${x.sl}</td><td class="n">${x.pf-x.pa>0?'+':''}${x.pf-x.pa}</td></tr>`});
-      h+='</table>';
+      st.rows.forEach(x=>{h+=`<tr class="${x.id===S.hl?'hl':''}"><td class="b">${x.place?ord(x.place):'<span class="mut">'+x.seed+'</span>'}</td><td><span class="tlink" data-act="team" data-id="${x.id}">${esc(tname(x.id))}</span>${callBtn(x.id)}<br>${tmeta(x.id)}${tmeta(x.id)?'<br>':''}${teamStatus(x.id)}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.sw}-${x.sl}</td><td class="n">${x.pa?(x.pf/x.pa).toFixed(2):x.pf?'—':''}</td></tr>`});
+      h+='</table>'+tieNote(p);
       allMatches().filter(mi=>mi.p.id===p.id).forEach(mi=>{const t=tally(mi.m);
         const stx=timeTxt(mi)+` <span class="mut">Ct ${mi.court}</span>`;
         h+=`<div class="mrow ${S.hl&&(mi.a===S.hl||mi.b===S.hl)?'hlm':''}" data-act="open" data-id="${mi.id}"><div class="h"><span class="b" style="color:var(--ink)">M${mi.n}</span><span>${mi.d.lab}</span><span class="sp"></span>${stx}</div>`+
@@ -1008,7 +1013,7 @@ function vScore(){const mi=S.sel&&findMatch(S.sel);
   const final=mi.st==='final';const run=(m.timeouts||[]).find(x=>!x.end);const toMs=(C().toSec??60)*1000;
   let h=`<div class="row" style="margin-bottom:8px"><button class="btn" data-act="back">‹ Back</button><div class="sp"></div><span class="pill ${final?'p-final':mi.st==='live'?'p-live':'p-ready'}">${final?'Final':mi.st==='live'?'Live':'Starts '+fmt(estimates()[mi.id])}</span></div>
   <div class="card" style="padding:12px"><div class="row"><div class="ct" style="font-size:22px">Ct ${mi.court}</div><div class="sp"></div><div class="sm mut" style="text-align:right">${esc(mi.p.name)} · Match ${mi.n} (${mi.d.lab})<br>Work: <b>${esc(mi.wL)}</b>${mi.split==null?callBtn(mi.work):''}${mi.split!=null?' <span class="pill p-wait">✂ Split</span>':''}</div></div>
-  <div class="sm mut" style="margin-top:6px">${m.startedAt?`Started ${fmt(m.startedAt)}`:''}${m.finishedAt?` · Finished ${fmt(m.finishedAt)}`:m.startedAt?` · <span data-since="${m.startedAt}"></span> elapsed`:''}${m.by?` · last entry by ${esc(m.by)}`:''}</div></div>`;
+  <div class="sm mut" style="margin-top:6px">${m.startedAt?`Started ${fmt(m.startedAt)}`:''}${m.finishedAt?` · Finished ${fmt(m.finishedAt)}`:m.startedAt?` · <span data-since="${m.startedAt}"></span> elapsed`:''}${m.by&&canScore()?` · last entry by ${esc(m.by)}`:''}</div></div>`;
   if(!canScore()&&!final)h+=`<div class="card" style="margin-top:10px;display:flex;align-items:center;gap:10px"><div class="sp sm">Keeping score for this match?</div><button class="btn pri" data-act="signin">Sign in to score</button></div>`;
   h+='%%ADM%%';
   if(m.forfeit)h+=`<div class="card"><b>${esc(m.forfeit==='A'?mi.aL:mi.bL)}</b> forfeited.</div>`;
@@ -1035,7 +1040,7 @@ function vScore(){const mi=S.sel&&findMatch(S.sel);
     <input type="search" id="wsearch" data-mid="${mi.id}" placeholder="Search a player or team…" autocomplete="off" style="margin-top:6px"><div id="wres"><button class="btn" style="margin-top:6px" data-act="wsug" data-id="${mi.id}">Suggest work teams</button></div>
     <div class="btns"><button class="btn" data-act="modal" data-t="sub" data-id="${mi.id}">No-show · suggested subs</button><button class="btn warn" data-act="modal" data-t="forfeit" data-id="${mi.id}">Forfeit</button>${mi.m&&mi.m.startedAt?`<button class="btn" data-act="mreset" data-id="${mi.id}">Reset to not started</button>`:''}</div>${mi.p.format==='cons'&&!final?`<label class="f" style="margin-top:12px">Opponents</label>${['A','B'].map(side=>{const ov=mi.m&&mi.m['swap'+side];const nm=side==='A'?mi.aL:mi.bL;return`<div class="kv" style="align-items:center;gap:8px"><span><b>${esc(nm)}</b>${ov?' <span class="pill p-wait">switched</span>':''}</span><span style="white-space:nowrap">${ov?`<button class="btn" data-act="swapset" data-id="${mi.id}" data-side="${side}" data-team="">Undo</button> `:''}<button class="btn" data-act="swapopen" data-id="${mi.id}" data-side="${side}">Switch</button></span></div><div id="swres-${side}"></div>`}).join('')}`:''}</div>`;
   if(!isAdmin()&&m.startedAt&&!m.finishedAt&&!m.forfeit&&(m.sets||[]).every(x=>!x||(!x[0]&&!x[1]))&&!(m.timeouts||[]).length)h+=`<div class="card" style="margin-top:12px"><div class="sm">Started this match by mistake?</div><div class="btns"><button class="btn" data-act="mreset" data-id="${mi.id}">Reset to not started</button></div></div>`;
-  {const L=(m.log||[]).slice().reverse();h+=`<div class="card" style="margin-top:12px"><div class="row" data-act="histtog" style="cursor:pointer"><h2 style="margin:0">Edit history</h2><div class="sp"></div><span class="sm mut">${L.length} edit${L.length===1?'':'s'}${myName()?' · you: '+esc(myName()):''}</span><span style="font-size:20px;color:var(--deep);margin-left:6px">${S.hist?'▾':'›'}</span></div>${S.hist?(L.length?L.map(x=>`<div class="kv"><span><b>${esc(x.by)}</b> · ${esc(x.txt)}</span><span class="sm mut">${fmt(x.at)}</span></div>`).join(''):'<div class="mut sm" style="margin-top:6px">No edits yet.</div>'):''}</div>`}
+  if(canScore()){const L=(m.log||[]).slice().reverse();h+=`<div class="card" style="margin-top:12px"><div class="row" data-act="histtog" style="cursor:pointer"><h2 style="margin:0">Edit history</h2><div class="sp"></div><span class="sm mut">${L.length} edit${L.length===1?'':'s'}${myName()?' · you: '+esc(myName()):''}</span><span style="font-size:20px;color:var(--deep);margin-left:6px">${S.hist?'▾':'›'}</span></div>${S.hist?(L.length?L.map(x=>`<div class="kv"><span><b>${esc(x.by)}</b> · ${esc(x.txt)}</span><span class="sm mut">${fmt(x.at)}</span></div>`).join(''):'<div class="mut sm" style="margin-top:6px">No edits yet.</div>'):''}</div>`}
   if((m.timeouts||[]).length)h+=`<div class="card" style="margin-top:12px"><h2>Timeout log</h2>${m.timeouts.map(x=>{const d=(x.end||now())-x.start;return`<div class="kv"><span>Set ${x.set+1} · ${esc(tname(x.team==='A'?mi.a:mi.b))}</span><span class="${d>toMs?'warnline':''}">${fmt(x.start)} · ${x.end?mmss(d).replace('+',''):'running'}</span></div>`}).join('')}</div>`;
   return h.replace('%%ADM%%',readyHTML(mi)+ADM)}
 
@@ -1119,7 +1124,7 @@ function vSetup(){const c=C();let h=`<div class="card"><h2>Player contacts <span
 function renderModal(){const el=document.getElementById('modal');const md=S.modal;if(!md){el.innerHTML='';return}
   if(md.t==='me'){const m0=me()||{};el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Signed in</h3><p><b>${esc((m0.first||'')+' '+(m0.last||''))}</b>${m0.role?` · ${esc(m0.role)}`:''}</p><p class="sm mut">You can keep score. Your name shows in each match’s edit history.</p><div class="btns"><button class="btn" data-act="signout">Sign out</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
   if(md.t==='calls'){el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Call ${esc(tname(md.id))}</h3>${callLinks(md.id)||'<p class="mut sm">No contacts for this team.</p>'}<div class="btns"><button class="btn" data-act="team" data-id="${md.id}">Team schedule</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
-  if(md.t==='admin'){const ad=realAdmin()&&C().adminHash;el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${ad?'Admin unlocked':'Admin sign-in'}</h3>${ad?'<p class="sm mut">This phone can edit courts, times, work teams and setup.</p><div class="sm b" style="margin-top:6px">View the app as</div><div class="seg3">'+[['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${viewAs()===k?'on':''}" data-act="viewas" data-v="${k}">${l}</button>`).join('')+'</div><div class="legend">Scorer: what a signed-in parent or player sees. Public: what grandma sees with no sign-in. Your admin access stays on.</div><div class="btns"><button class="btn warn" data-act="lock">Lock this phone</button><button class="btn" data-act="close">Close</button></div>':
+  if(md.t==='admin'){const ad=realAdmin()&&C().adminHash;el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${ad?'Admin unlocked':'Admin sign-in'}</h3>${ad?'<p class="sm mut">This phone can edit courts, times, work teams and setup.</p><div class="sm b" style="margin-top:6px">View the app as</div><div class="seg3">'+[['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${viewAs()===k?'on':''}" data-act="viewas" data-v="${k}">${l}</button>`).join('')+'</div><div class="legend">Scorer: what a signed-in parent or player sees. Public: what grandma sees with no sign-in. Your admin access stays on. Tap this button anytime to switch back.</div><div class="btns"><button class="btn warn" data-act="lock">Lock this phone</button><button class="btn" data-act="close">Close</button></div>':
     '<p class="sm mut">Enter the admin code to edit courts, times, work teams and setup on this phone.</p><input type="text" id="acode" inputmode="numeric" autocomplete="off" placeholder="Admin code"><div class="btns"><button class="btn pri" data-act="unlock">Unlock</button><button class="btn" data-act="close">Cancel</button></div>'}</div></div>`;return}
   if(md.t==='medc'){const mi=findMatch(md.id);if(!mi){el.innerHTML='';return}const nm=md.side==='A'?(mi.a?tname(mi.a):mi.aL):(mi.b?tname(mi.b):mi.bL);
     el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>✚ Medical timeout</h3><p style="font-size:16px;margin:10px 0"><b>${esc(nm)}</b></p><div class="sm mut">This alerts the ref and tournament director. Each team gets one medical timeout per match.</div><div class="btns"><button class="btn warn" style="background:#b42318;color:#fff;border-color:#b42318" data-act="medgo" data-id="${mi.id}" data-side="${md.side}">Call medical for this team</button><button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
@@ -1157,6 +1162,7 @@ function demoCfg(){const names=['Avery / Blake','Carter / Dunn','Ellis / Frost',
 
 // ---------- actions ----------
 const A={
+  tntog:d=>{S.tn=S.tn===d.id?null:d.id;render()},
   mebtn:()=>{if(me()){S.modal={t:'me'};renderModal()}else A.signin()},
   signin:()=>{if(S.view!=='signin')S.prevView=S.view;S.view='signin';S.modal=null;renderModal();render();window.scrollTo(0,0)},
   signback:()=>{S.view=S.prevView||'home';render()},
