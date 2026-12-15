@@ -86,6 +86,8 @@ input.big::-webkit-inner-spin-button{-webkit-appearance:none}
 .setsel button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 .tobar{background:var(--ink);color:#fff;border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px;margin:10px 0}
 .tobar .cd{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.pubsb{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pubt{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 10px;text-align:center;display:flex;flex-direction:column}.pubt .nm{flex:1}.pubt.a{border-color:#bfe3e6}.pubt.b{border-color:#efdcb0}.pubt .nm{font-weight:800;font-size:17px;line-height:1.2;min-height:42px}.pubt .big{font-size:76px;font-weight:900;line-height:1.05;color:var(--deep);font-variant-numeric:tabular-nums}
+.pubtab td,.pubtab th{font-size:15px}.pubtab th{white-space:nowrap}.pubtab tr.win td{background:#eef8f1}
 .tobar .cd.over{color:#ff8a8a}
 .final{width:100%;margin-top:12px;background:var(--green);color:#fff;border:0;border-radius:12px;padding:15px;font-weight:800;font-size:16px}
 input[type=text],input[type=tel],input[type=email],input[type=search],input[type=number],input[type=time],input[type=date],textarea,select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
@@ -1005,14 +1007,33 @@ function readyHTML(mi){if(!isStaff())return'';const prev=allMatches().filter(x=>
     let line;if(!last)line='<span class="mut">No earlier match today</span>';else if(last.mi.st==='live')line=`<span class="warnline">Still ${last.role==='play'?'playing':'working'} Ct ${last.mi.court}</span>`;else line=`${last.role==='play'?'Played':'Worked'} Ct ${last.mi.court}, done ${fmt(last.mi.m.finishedAt)} · <b>${dur(ref-last.mi.m.finishedAt)}</b> to get here`;
     h+=`<div class="kv" style="align-items:flex-start;gap:10px"><span>${esc(sur(tname(id)))}<span class="mut sm">${lab}</span>${callBtn(id)}</span><span style="text-align:right">${line}</span></div>`});
   return h+'</div>'}
+function vScorePublic(mi){const m=mi.m||blankMatch();const t=tally(m);const final=mi.st==='final';const run=(m.timeouts||[]).find(x=>!x.end);
+  const toMs=(C().toSec??60)*1000;const cur=Math.min(t.cur,2);const sets=m.sets||[[0,0],[0,0],[0,0]];
+  const played=[0,1,2].filter(i=>i<=cur&&(i===0||sets[i][0]||sets[i][1]||i===cur)&&(mi.st!=='up'||i===0));
+  const nm=s=>esc(s==='A'?mi.aL:mi.bL);
+  let h=`<div class="row" style="margin-bottom:8px"><button class="btn" data-act="back">‹ Back</button><div class="sp"></div><span class="pill ${final?'p-final':mi.st==='live'?'p-live':'p-ready'}">${final?'Final':mi.st==='live'?'Live':'Starts '+fmt(estimates()[mi.id])}</span></div>
+  <div class="card" style="padding:12px 14px"><div class="ct" style="font-size:24px">Court ${mi.court}</div></div>`;
+  if(m.forfeit)h+=`<div class="card"><b>${nm(m.forfeit)}</b> forfeited.</div>`;
+  if(run&&!final)h+=`<div class="tobar"><div class="sp"><div class="sm" style="opacity:.8">TIMEOUT · ${esc(tname(run.team==='A'?mi.a:mi.b)||'')}</div><div class="cd" data-cd="${run.start}"></div></div></div>`;
+  {const md=openMed(m);if(md&&!final)h+=`<div class="tobar" style="background:#b42318"><div class="sp"><div class="sm" style="opacity:.95">MEDICAL TIMEOUT · ${esc(tname(md.team==='A'?mi.a:mi.b))}</div></div></div>`}
+  if(!final){h+=`<div class="sm mut b" style="text-align:center;margin:12px 0 6px;letter-spacing:.5px">${mi.st==='live'?'SET '+(cur+1)+' · FIRST TO '+setTarget(cur):'NOT STARTED'}</div><div class="pubsb">`+
+    ['A','B'].map(side=>{const k=side==='A'?0:1;const used=(m.timeouts||[]).find(x=>x.team===side&&x.set===cur);
+      return`<div class="pubt ${side==='A'?'a':'b'}"><div class="nm">${nm(side)}</div><div class="big">${sets[cur][k]||0}</div><div class="sm mut">${used?(used.end?'Timeout used':'In timeout'):'&nbsp;'}</div></div>`}).join('')+'</div>'}
+  if(mi.st!=='up')h+=`<div class="card" style="margin-top:12px"><h2>Scoreboard</h2><table class="st pubtab"><tr><th>Team</th>${played.map(i=>`<th class="n">Set ${i+1}</th>`).join('')}<th class="n">Sets</th></tr>`+
+    ['A','B'].map(side=>{const k=side==='A'?0:1;return`<tr class="${t.winner===side?'win':''}"><td><span class="tlink" data-act="team" data-id="${side==='A'?mi.a:mi.b}">${nm(side)}</span></td>${played.map(i=>{const s=sets[i];const w=setWinner(s,i);return`<td class="n ${w===side?'b':''}">${mi.st==='up'?'–':s[k]}</td>`}).join('')}<td class="n b">${side==='A'?t.A:t.B}</td></tr>`}).join('')+'</table>'+
+    `${final?`<div class="okline" style="margin-top:8px">Final · ${nm(t.winner)} win ${Math.max(t.A,t.B)}–${Math.min(t.A,t.B)}</div>`:''}</div>`;
+  const TO=(m.timeouts||[]).slice().sort((a,b)=>a.start-b.start);
+  if(TO.length)h+=`<div class="card"><h2>Timeouts</h2>${TO.map(x=>`<div class="kv"><span>Set ${x.set+1} · ${esc(tname(x.team==='A'?mi.a:mi.b))}</span><span class="sm mut">${fmt(x.start)}${x.end?'':' · now'}</span></div>`).join('')}</div>`;
+  return h}
 function vScore(){const mi=S.sel&&findMatch(S.sel);
   if(!mi){let h=`<div class="card"><h2>Who’s scoring?</h2><div><b>${esc(myName()||'—')}</b></div><div class="legend">Your name from sign-in is stamped on every score you enter.</div></div><div class="card"><h2>Pick your court</h2>`;
     courts().forEach(c=>{const cs=courtState(c);const m=cs.live||cs.next;h+=m?`<div class="mrow" data-act="open" data-id="${m.id}"><div class="h"><span class="ct" style="font-size:18px">Ct ${c}</span><span class="sp"></span>${cs.live?'<span class="pill p-live">Live</span>':'<span class="pill p-ready">Next up</span>'}</div><div class="tm"><span class="nm">${esc(m.aL)}</span></div><div class="tm"><span class="nm">${esc(m.bL)}</span></div></div>`:`<div class="mrow"><div class="h"><span class="ct" style="font-size:18px">Ct ${c}</span><span class="sp"></span><span class="pill p-done">Done</span></div></div>`});
     return h+'</div>'}
+  if(!canScore())return vScorePublic(mi);
   const m=mi.m||blankMatch();const t=tally(m);let set=S.selSet;if(set==null||set>2)set=t.cur;S.selSet=set;
   const final=mi.st==='final';const run=(m.timeouts||[]).find(x=>!x.end);const toMs=(C().toSec??60)*1000;
   let h=`<div class="row" style="margin-bottom:8px"><button class="btn" data-act="back">‹ Back</button><div class="sp"></div><span class="pill ${final?'p-final':mi.st==='live'?'p-live':'p-ready'}">${final?'Final':mi.st==='live'?'Live':'Starts '+fmt(estimates()[mi.id])}</span></div>
-  <div class="card" style="padding:12px"><div class="row"><div class="ct" style="font-size:22px">Ct ${mi.court}</div><div class="sp"></div><div class="sm mut" style="text-align:right">${esc(mi.p.name)} · Match ${mi.n} (${mi.d.lab})<br>Work: <b>${esc(mi.wL)}</b>${mi.split==null?callBtn(mi.work):''}${mi.split!=null?' <span class="pill p-wait">✂ Split</span>':''}</div></div>
+  <div class="card" style="padding:12px"><div class="row"><div class="ct" style="font-size:22px">Court ${mi.court}</div><div class="sp"></div><div class="sm mut" style="text-align:right">${esc(mi.p.name)} · Match ${mi.n} (${mi.d.lab})<br>Work: <b>${esc(mi.wL)}</b>${mi.split==null?callBtn(mi.work):''}${mi.split!=null?' <span class="pill p-wait">✂ Split</span>':''}</div></div>
   <div class="sm mut" style="margin-top:6px">${m.startedAt?`Started ${fmt(m.startedAt)}`:''}${m.finishedAt?` · Finished ${fmt(m.finishedAt)}`:m.startedAt?` · <span data-since="${m.startedAt}"></span> elapsed`:''}${m.by&&canScore()?` · last entry by ${esc(m.by)}`:''}</div></div>`;
   if(!canScore()&&!final)h+=`<div class="card" style="margin-top:10px;display:flex;align-items:center;gap:10px"><div class="sp sm">Keeping score for this match?</div><button class="btn pri" data-act="signin">Sign in to score</button></div>`;
   h+='%%ADM%%';
