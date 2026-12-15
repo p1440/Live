@@ -272,7 +272,7 @@ function sbStore(sb){
     async saveContacts(code,data){adm(ok(await sb.rpc('save_contacts',{p_code:code||'',p_data:data})))}};
 }
 function localStore(){
-  const K='p1440-live-winter-v24';
+  const K='p1440-live-winter-v25';
   const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
   const persist=()=>{try{localStorage.setItem(K,JSON.stringify({cfg:S.cfg,matches:S.matches}))}catch(e){}};
   return{kind:'local',
@@ -894,9 +894,12 @@ function tieNote(p){const f=p.format;const R='set ratio (sets won ÷ sets lost),
 const STREAM_HOSTS=/^(www\.|m\.)?(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch|twitch\.tv)$/i;
 function tx(id){return(S.matches&&S.matches['ti-'+id])||{}}
 function okStream(u){try{const x=new URL(u);return x.protocol==='https:'&&STREAM_HOSTS.test(x.hostname)}catch(e){return false}}
-function streamBtn(id){const x=tx(id);return x.stream&&okStream(x.stream)?`<a class="tbadge" href="${esc(x.stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream" title="Watch live">🎥 Live</a>`:''}
-function lookLine(id){const x=tx(id);return x.look?`<div class="look">✏️ ${esc(x.look)}</div>`:''}
-function tinfoBtn(id){return canEditTeam(id)?`<button class="linkb" data-act="tinfo" data-id="${id}">🎥 ✏️ ${tx(id).stream||tx(id).look?'Edit':'Add'}</button>`:''}
+function pnames(id){return String(tname(id)).split(' / ').map(x=>x.trim())}
+function pinfo(id){const x=tx(id);const n=pnames(id).length;if(Array.isArray(x.players))return pnames(id).map((_,i)=>x.players[i]||{});return pnames(id).map((_,i)=>i===0&&(x.stream||x.look)?{stream:x.stream,look:x.look}:{})}
+function hasInfo(id){return pinfo(id).some(p=>p.stream||p.look)}
+function streamBtn(id){const nm=pnames(id);return pinfo(id).map((p,i)=>p.stream&&okStream(p.stream)?`<a class="tbadge" href="${esc(p.stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream" title="Watch ${esc(nm[i])} live">🎥 ${esc((nm[i]||'').split(' ')[0])}</a>`:'').join('')}
+function lookLine(id){const nm=pnames(id);const ls=pinfo(id).map((p,i)=>p.look?`✏️ ${esc((nm[i]||'').split(' ')[0])}: ${esc(p.look)}`:'').filter(Boolean);return ls.length?`<div class="look">${ls.join('<br>')}</div>`:''}
+function tinfoBtn(id){return canEditTeam(id)?`<button class="linkb" data-act="tinfo" data-id="${id}">🎥 ✏️ ${hasInfo(id)?'Edit':'Add'}</button>`:''}
 function sponsMini(){const L=spons();if(!L.length)return'';return`<div class="spm">${L.map(x=>{const inner=x.img?`<img src="${esc(x.img)}" alt="${esc(x.name||'')}" onerror="spErr(this)">`:`<span class="wm">${esc(x.name)}</span>`;return x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener" data-trk="${esc((x.name||'Partner')+' logo')}">${inner}</a>`:`<span>${inner}</span>`}).join('')}</div>`}
 function sponsBar(label){const it=sponsItems();return it?`<div class="spons">${label?`<div class="lb">${esc(label)}</div>`:''}${it}</div>`:''}
 function poolCard(p){let h='';const AM=allMatches().filter(mi=>mi.p.id===p.id);const done=AM.filter(mi=>mi.st==='final').length;const live=AM.some(mi=>mi.st==='live');const st=standings(p);
@@ -1084,7 +1087,7 @@ function vTeam(){const id=S.team;const t=(C().teams||[]).find(x=>x.id===id);if(!
   const when=mi=>mi.st==='up'?E[mi.id]:mi.m.startedAt;mine.sort((a,b)=>(poolDay(a.p)-poolDay(b.p))||(when(a)-when(b))||(a.seq-b.seq));
   const lab=mi=>(mi.p.div?'':'')+(isBr(mi.p)?shortName(mi.p).replace(/\s*\(.*\)/,'')+' · '+mi.d.lab:shortName(mi.p)+' · M'+mi.n);
   let h=`<button class="btn" data-act="back">‹ Back</button><div class="dtitle" style="display:block"><div class="sm mut b">${esc(t.div||'')}${(divInfo(t.div).sub)?' · '+esc(divInfo(t.div).sub):''}</div><div style="font-size:24px;font-weight:800;color:var(--deep);letter-spacing:-.4px;line-height:1.15;margin-top:2px">${esc(t.name)}</div><div style="margin-top:4px">${tmeta(id)} ${teamStatus(id)}</div></div>`;
-  if(streamBtn(id)||tx(id).look||canEditTeam(id))h+=`<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">${tx(id).stream&&okStream(tx(id).stream)?`<a class="btn pri" href="${esc(tx(id).stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream">🎥 Watch live</a>`:''}${tx(id).look?`<span>✏️ <b>${esc(tx(id).look)}</b></span>`:''}</div>${tinfoBtn(id)}</div>`;
+  if(hasInfo(id)||canEditTeam(id)){const nm=pnames(id);h+=`<div class="card">${pinfo(id).map((p,k)=>`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0"><b style="min-width:110px">${esc(nm[k]||'')}</b>${p.stream&&okStream(p.stream)?`<a class="btn pri" href="${esc(p.stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream" style="padding:6px 12px">🎥 Watch live</a>`:''}${p.look?`<span>✏️ ${esc(p.look)}</span>`:''}</div>`).join('')}${tinfoBtn(id)}</div>`}
   h+=contactsCard(id);
   h+=`<div class="card"><h2>Schedule</h2>`;let day=null;
   if(!mine.length)h+='<div class="mut sm">No matches scheduled yet.</div>';
@@ -1159,12 +1162,12 @@ function vSetup(){const c=C();let h=`<div class="card"><h2>Player contacts <span
 function renderModal(){const el=document.getElementById('modal');const md=S.modal;const k=md?md.t+':'+(md.id||''):'';const ae=document.activeElement;
   if(md&&el.dataset.k===k&&ae&&el.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;el.dataset.k=k;renderModal0()}
 function renderModal0(){const el=document.getElementById('modal');const md=S.modal;if(!md){el.innerHTML='';return}
-  if(md.t==='tinfo'){const x=tx(md.id);el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${esc(tname(md.id))}</h3>
-    <label class="f">🎥 Live stream link</label><input type="text" id="ti_stream" value="${esc(x.stream||'')}" placeholder="instagram.com/yourname" autocapitalize="off" autocorrect="off">
-    <div class="legend">Paste your Instagram profile link (instagram.com/yourname). When you go live, fans tap 🎥 Live and land on your stream. TikTok, YouTube and Facebook links work too.</div>
-    <label class="f">✏️ Jersey / note</label><input type="text" id="ti_look" maxlength="40" value="${esc(x.look||'')}" placeholder="Pink top, black bottoms">
-    <div class="legend">Helps fans find you on the court. 40 characters max.</div>
-    <div class="btns"><button class="btn pri" data-act="tisave" data-id="${md.id}">Save</button>${x.stream||x.look?`<button class="btn" data-act="ticlear" data-id="${md.id}">Clear</button>`:''}<button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
+  if(md.t==='tinfo'){const nm=pnames(md.id);const P=pinfo(md.id);el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet" style="max-height:88vh;overflow:auto"><h3>🎥 Live links · ✏️ Jerseys</h3>
+    ${nm.map((n,k)=>`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><div class="b">${esc(n)}</div>
+    <label class="f">🎥 Live stream link</label><input type="text" id="ti_stream_${k}" value="${esc(P[k].stream||'')}" placeholder="instagram.com/username" autocapitalize="off" autocorrect="off">
+    <label class="f">✏️ Jersey / note</label><input type="text" id="ti_look_${k}" maxlength="40" value="${esc(P[k].look||'')}" placeholder="Pink top, black bottoms"></div>`).join('')}
+    <div class="legend" style="margin-top:8px">Paste each player’s Instagram profile link (instagram.com/username). When they go live, fans tap 🎥 and land on the stream. TikTok, YouTube and Facebook links work too. Notes are 40 characters max.</div>
+    <div class="btns"><button class="btn pri" data-act="tisave" data-id="${md.id}">Save</button>${hasInfo(md.id)?`<button class="btn" data-act="ticlear" data-id="${md.id}">Clear all</button>`:''}<button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
   if(md.t==='me'){const m0=me()||{};el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Signed in</h3><p><b>${esc((m0.first||'')+' '+(m0.last||''))}</b>${m0.role?` · ${esc(m0.role)}`:''}</p><p class="sm mut">You can keep score. Your name shows in each match’s edit history.</p><label class="f">Your athlete’s team</label>${teamSelect('me_team',m0.team||'')}<div class="legend">You can add the 🎥 live link and ✏️ jersey note for this team only.</div><div class="btns"><button class="btn pri" data-act="meteam">Save team</button><button class="btn" data-act="signout">Sign out</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
   if(md.t==='calls'){el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Call ${esc(tname(md.id))}</h3>${callLinks(md.id)||'<p class="mut sm">No contacts for this team.</p>'}<div class="btns"><button class="btn" data-act="team" data-id="${md.id}">Team schedule</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
   if(md.t==='admin'){const ad=realAdmin()&&C().adminHash;el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${ad?'Admin unlocked':'Admin sign-in'}</h3>${ad?'<p class="sm mut">This phone can edit courts, times, work teams and setup.</p><div class="sm b" style="margin-top:6px">View the app as</div><div class="seg3">'+[['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${viewAs()===k?'on':''}" data-act="viewas" data-v="${k}">${l}</button>`).join('')+'</div><div class="legend">Scorer: what a signed-in parent or player sees. Public: what grandma sees with no sign-in. Your admin access stays on. Tap this button anytime to switch back.</div><div class="btns"><button class="btn warn" data-act="lock">Lock this phone</button><button class="btn" data-act="close">Close</button></div>':
@@ -1206,10 +1209,10 @@ function demoCfg(){const names=['Avery / Blake','Carter / Dunn','Ellis / Frost',
 // ---------- actions ----------
 const A={
   tinfo:d=>{if(!canScore()){toast('Sign in to add a live link or jersey');A.signin();return}if(!canEditTeam(d.id)){toast('You can only edit your own team');return}S.modal={t:'tinfo',id:d.id};renderModal()},
-  tisave:d=>{const st=((document.getElementById('ti_stream')||{}).value||'').trim();const lk=((document.getElementById('ti_look')||{}).value||'').trim().slice(0,40);
-    const url=st&&!/^https?:\/\//i.test(st)?'https://'+st:st;if(url&&!okStream(url)){toast('Use an Instagram, TikTok, YouTube or Facebook link');return}
-    setTeamInfo(d.id,{stream:url,look:lk});S.modal=null;renderModal();toast('Saved')},
-  ticlear:d=>{setTeamInfo(d.id,{stream:'',look:''});S.modal=null;renderModal();toast('Cleared')},
+  tisave:d=>{const n=pnames(d.id).length;const players=[];for(let k=0;k<n;k++){let st=((document.getElementById('ti_stream_'+k)||{}).value||'').trim();const lk=((document.getElementById('ti_look_'+k)||{}).value||'').trim().slice(0,40);
+      if(st&&!/^https?:\/\//i.test(st))st='https://'+st;if(st&&!okStream(st)){toast('Use an Instagram, TikTok, YouTube or Facebook link');return}players.push({stream:st,look:lk})}
+    setTeamInfo(d.id,{players});S.modal=null;renderModal();toast('Saved')},
+  ticlear:d=>{setTeamInfo(d.id,{players:[]});S.modal=null;renderModal();toast('Cleared')},
   tntog:d=>{S.tn=S.tn===d.id?null:d.id;render()},
   mebtn:()=>{if(me()){S.modal={t:'me'};renderModal()}else A.signin()},
   signin:()=>{if(S.view!=='signin')S.prevView=S.view;S.view='signin';S.modal=null;renderModal();render();window.scrollTo(0,0)},
@@ -1368,5 +1371,6 @@ renderNav();
   store=sb?sbStore(sb):localStore();store.subscribe();renderNav();track('view','open');
   const m0=me();if(m0&&m0.pending)store.register(m0).then(()=>lsSet('p1440me',{...m0,pending:false})).catch(()=>{})})();
 </script>
+<script>(function(){if(location.protocol.indexOf('http')!==0)return;var s=document.createElement('script');s.src='patch.js?v='+Date.now();s.onload=function(){try{bump();renderNav();render()}catch(e){}};document.body.appendChild(s)})();</script>
 </body>
 </html>
