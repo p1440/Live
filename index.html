@@ -86,6 +86,7 @@ input.big::-webkit-inner-spin-button{-webkit-appearance:none}
 .setsel button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 .tobar{background:var(--ink);color:#fff;border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px;margin:10px 0}
 .tobar .cd{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.tbadge{text-decoration:none;margin-left:6px;font-size:13px;font-weight:800;color:#b4235a;white-space:nowrap;display:inline-block;background:#ffe9ef;border-radius:999px;padding:1px 7px}.look{font-size:13px;color:var(--mut);font-weight:600;margin-top:2px}.linkb{border:0;background:none;color:var(--deep);text-decoration:underline;font-size:12.5px;padding:2px 0;cursor:pointer}
 .pubsb{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pubt{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 10px;text-align:center;display:flex;flex-direction:column}.pubt .nm{flex:1}.pubt.a{border-color:#bfe3e6}.pubt.b{border-color:#efdcb0}.pubt .nm{font-weight:800;font-size:17px;line-height:1.2;min-height:42px}.pubt .big{font-size:76px;font-weight:900;line-height:1.05;color:var(--deep);font-variant-numeric:tabular-nums}
 .pubtab td,.pubtab th{font-size:15px}.pubtab th{white-space:nowrap}.pubtab tr.win td{background:#eef8f1}
 .tobar .cd.over{color:#ff8a8a}
@@ -265,13 +266,13 @@ function sbStore(sb){
     async saveMatch(id,m){ok(await sb.from('matches').upsert({id,data:m,updated_at:new Date().toISOString()}))},
     async clearMatches(code){adm(ok(await sb.rpc('clear_matches',{p_code:code||''})))},
     hit(kind,label){try{fetch(SUPABASE_URL+'/rest/v1/hits',{method:'POST',keepalive:true,headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({visitor:visitorId(),kind,label})}).catch(()=>{})}catch(e){}},
-    async register(r){ok(await sb.rpc('register_viewer',{p_visitor:visitorId(),p_first:r.first,p_last:r.last,p_phone:r.phone,p_email:r.email,p_role:r.role,p_optin:!!r.optin}))},
+    async register(r){ok(await sb.rpc('register_viewer',{p_visitor:visitorId(),p_first:r.first,p_last:r.last,p_phone:r.phone,p_email:r.email,p_role:r.role,p_optin:!!r.optin,p_team:r.team||null}))},
     async insights(code){const r=await sb.rpc('get_insights',{p_code:code||''});ok(r);adm(r);return r.data},
     async getContacts(code){const r=await sb.rpc('get_contacts',{p_code:code||''});ok(r);adm(r);return r.data||null},
     async saveContacts(code,data){adm(ok(await sb.rpc('save_contacts',{p_code:code||'',p_data:data})))}};
 }
 function localStore(){
-  const K='p1440-live-winter-v23';
+  const K='p1440-live-winter-v24';
   const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
   const persist=()=>{try{localStorage.setItem(K,JSON.stringify({cfg:S.cfg,matches:S.matches}))}catch(e){}};
   return{kind:'local',
@@ -302,6 +303,7 @@ function editWhat(o,m){const out=[];const ss=x=>JSON.stringify(x||null);
 function logEdit(o,m){const ch=editWhat(o,m);if(!ch.length)return;const L=(m.log||[]).slice();const by=m.by||'Unknown';const t=now();
   ch.forEach(([k,txt])=>{const last=L[L.length-1];if(last&&last.by===by&&last.k===k&&k.startsWith('set')&&t-last.at<90000){last.txt=txt;last.at=t}else L.push({k,txt,by,at:t})});
   m.log=L.slice(-80)}
+function setTeamInfo(id,o){if(!canEditTeam(id))return;const k='ti-'+id;const v={...o,by:myName(),updatedAt:now()};S.matches={...S.matches,[k]:v};bump();render();queueWrite('m:'+k,()=>store.saveMatch(k,v))}
 function editMatch(id,fn){if(!canScore()){toast('Sign in to keep score');A.signin();return}const old=clone(S.matches[id]||blankMatch());const m=clone(S.matches[id]||blankMatch());if(!m.sets)m.sets=[[0,0],[0,0],[0,0]];if(!m.timeouts)m.timeouts=[];
   fn(m);{const mi=findMatch(id);if(mi&&mi.p.format==='rr'&&(mi.p.round||1)>1&&m.startedAt&&!m.ord)m.ord=rrOrd(mi.p).slice();if(mi&&m.startedAt&&!m.workTeam&&!m.workOverride&&mi.work)m.workTeam=mi.work}
   if(!m.forfeit&&!m.finishedAt&&m.startedAt){const TA=C().techAt??21;m.techs=m.techs||[];for(let i=0;i<2;i++){const sc=m.sets[i]||[0,0];if(sc[0]+sc[1]>=TA&&!setWinner(sc,i)&&!m.techs.some(x=>x.set===i)&&(i===0||setWinner(m.sets[0],0)))m.techs.push({set:i,start:now()})}}
@@ -854,12 +856,17 @@ function loadInsights(){if(!store||!store.insights)return;store.insights(adminCo
 function gv(k){return esc((S.g&&S.g[k])||'')}
 function gSave(e){const t=e.target;if(!t||!t.id||!t.id.startsWith('g_'))return;S.g=S.g||{};S.g[t.id.slice(2)]=t.type==='checkbox'?t.checked:t.value}
 document.addEventListener('input',gSave,true);document.addEventListener('change',gSave,true);
+function teamSelect(id,val){return`<select id="${id}"><option value="">Choose your athlete’s team</option>${divs().filter(Boolean).map(d=>`<optgroup label="${esc(d)}">${(C().teams||[]).filter(t=>t.div===d).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<option value="${t.id}" ${val===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('')}</select>`}
+function myTeam(){const m=me();return m&&m.team||''}
+function canEditTeam(id){return isAdmin()||(canScore()&&!!id&&myTeam()===id)}
 function vGate(){return`<div class="gate"><div class="card"><div class="sm mut b">${esc(C().name||'p1440 Live')}</div><button class="btn" data-act="signback" style="margin-bottom:8px">‹ Back</button><h1>Sign in to keep score</h1>
   <p style="margin:0 0 12px">p1440 Live is free to use. Anyone can follow scores without signing in. To enter scores, we just need your information.</p>
   <div class="two"><div><label class="f">First name</label><input type="text" id="g_first" autocomplete="given-name" value="${gv('first')}"></div><div><label class="f">Last name</label><input type="text" id="g_last" autocomplete="family-name" value="${gv('last')}"></div></div>
   <label class="f">Mobile phone</label><input type="tel" id="g_phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" value="${gv('phone')}">
   <label class="f">Email</label><input type="email" id="g_email" autocomplete="email" inputmode="email" placeholder="you@email.com" value="${gv('email')}">
   <label class="f">I am a…</label><select id="g_role"><option value="">Choose one</option>${['Player','Parent','Coach','Fan / family','Staff / volunteer'].map(o=>`<option ${gv('role')===o?'selected':''}>${o}</option>`).join('')}</select>
+  <label class="f">Your athlete’s team <span class="mut" style="font-weight:500">(players &amp; parents)</span></label>${teamSelect('g_team',gv('team')?S.g.team:'')}
+  <div class="legend">This lets you add your team’s 🎥 live link and ✏️ jersey note.</div>
   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px"><input type="checkbox" id="g_optin" style="width:auto;margin-top:3px" ${S.g&&S.g.optin?'checked':''}> Send me p1440 event news and offers by email and text. Msg & data rates may apply; reply STOP to opt out.</label>
   <div class="sm mut" style="margin-top:10px">Players under 13: please have a parent fill this in. We only use this to know who’s using p1440 Live and to reach you about this event.</div>
   <div class="btns" style="margin-top:14px"><button class="btn pri" id="g_go" data-act="join" style="width:100%;padding:13px;font-size:16px">Sign in</button></div></div></div>`}
@@ -872,7 +879,7 @@ function vInsights(){if(S.ins===undefined&&!S.insErr){S.ins=null;loadInsights()}
   if(su.length)h+=`<div class="sm mut" style="margin:8px 2px 0">${Object.entries(rc).map(([k,v])=>`${esc(k)} ${v}`).join(' · ')} · ${su.filter(x=>x.optin).length} opted in to updates</div>`;
   h+=`<div class="card" style="margin-top:12px"><h3>Link clicks</h3>${(I.clicks||[]).length?`<table class="st"><tr><th>Link</th><th class="n">Clicks</th><th class="n">People</th></tr>${I.clicks.map(c=>`<tr><td>${esc(c.label)}</td><td class="n b">${c.clicks}</td><td class="n">${c.people}</td></tr>`).join('')}</table>`:'<div class="mut sm">No clicks yet.</div>'}</div>`;
   h+=`<div class="card"><div class="row"><h3 style="margin:0">Sign-ups</h3><div class="sp"></div>${su.length?'<button class="btn" data-act="sucsv">Download CSV</button>':''}</div>`;
-  h+=su.length?`<div style="overflow-x:auto;margin-top:8px"><table class="st"><tr><th>Name</th><th>Who</th><th>Phone</th><th>Email</th><th>When</th></tr>${su.map(x=>`<tr><td class="b">${esc(x.first+' '+x.last)}</td><td>${esc(x.role||'')}${x.optin?' ✓':''}</td><td><a href="${telHref(x.phone)}">${esc(fmtPhone(x.phone))}</a></td><td><a href="mailto:${esc(x.email)}">${esc(x.email)}</a></td><td class="sm">${x.at?new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}</td></tr>`).join('')}</table></div>`:'<div class="mut sm" style="margin-top:6px">No sign-ups yet.</div>';
+  h+=su.length?`<div style="overflow-x:auto;margin-top:8px"><table class="st"><tr><th>Name</th><th>Who</th><th>Phone</th><th>Email</th><th>When</th></tr>${su.map(x=>`<tr><td class="b">${esc(x.first+' '+x.last)}</td><td>${esc(x.role||'')}${x.optin?' ✓':''}${x.team?'<div class="sm mut">'+esc(tname(x.team))+'</div>':''}</td><td><a href="${telHref(x.phone)}">${esc(fmtPhone(x.phone))}</a></td><td><a href="mailto:${esc(x.email)}">${esc(x.email)}</a></td><td class="sm">${x.at?new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}</td></tr>`).join('')}</table></div>`:'<div class="mut sm" style="margin-top:6px">No sign-ups yet.</div>';
   return h+'</div>'}
 function ctNote(){if(!isAdmin()||S.contacts===undefined||Object.keys((S.contacts&&S.contacts.teams)||{}).length)return'';
   return`<div class="card" style="border-color:#bfe6d2;background:#f2fbf6"><b>📞 Call buttons are off</b><div class="sm" style="margin:4px 0 8px">No player contacts are loaded yet. Upload the VolleyballLife team export (CSV) once and a 📞 appears next to every team here and inside each match.</div><button class="btn pri" data-act="go" data-v="setup">Load contacts in Setup</button></div>`}
@@ -884,6 +891,12 @@ function tieNote(p){const f=p.format;const R='set ratio (sets won ÷ sets lost),
   let t='';if(f==='mod')t=`The Winners match winner finishes 1st and the Losers match loser finishes 4th. The two 1-1 teams don’t play each other, so 2nd vs 3rd goes to ${R}.`;
   else if(f==='rr'||f==='rr4'||f==='rr5')t=`Most wins finishes highest. 2 teams tied: the winner of their match. 3 or more tied: ${R}.`;
   if(!t)return'';const open=S.tn===p.id;return`<div class="sm" style="margin:8px 2px 4px"><span class="tlink" data-act="tntog" data-id="${p.id}">${open?'▾':'›'} How ties are broken</span>${open?`<div class="mut" style="margin-top:4px">${t}</div>`:''}</div>`}
+const STREAM_HOSTS=/^(www\.|m\.)?(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch|twitch\.tv)$/i;
+function tx(id){return(S.matches&&S.matches['ti-'+id])||{}}
+function okStream(u){try{const x=new URL(u);return x.protocol==='https:'&&STREAM_HOSTS.test(x.hostname)}catch(e){return false}}
+function streamBtn(id){const x=tx(id);return x.stream&&okStream(x.stream)?`<a class="tbadge" href="${esc(x.stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream" title="Watch live">🎥 Live</a>`:''}
+function lookLine(id){const x=tx(id);return x.look?`<div class="look">✏️ ${esc(x.look)}</div>`:''}
+function tinfoBtn(id){return canEditTeam(id)?`<button class="linkb" data-act="tinfo" data-id="${id}">🎥 ✏️ ${tx(id).stream||tx(id).look?'Edit':'Add'}</button>`:''}
 function sponsMini(){const L=spons();if(!L.length)return'';return`<div class="spm">${L.map(x=>{const inner=x.img?`<img src="${esc(x.img)}" alt="${esc(x.name||'')}" onerror="spErr(this)">`:`<span class="wm">${esc(x.name)}</span>`;return x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener" data-trk="${esc((x.name||'Partner')+' logo')}">${inner}</a>`:`<span>${inner}</span>`}).join('')}</div>`}
 function sponsBar(label){const it=sponsItems();return it?`<div class="spons">${label?`<div class="lb">${esc(label)}</div>`:''}${it}</div>`:''}
 function poolCard(p){let h='';const AM=allMatches().filter(mi=>mi.p.id===p.id);const done=AM.filter(mi=>mi.st==='final').length;const live=AM.some(mi=>mi.st==='live');const st=standings(p);
@@ -986,7 +999,7 @@ function vPools(dv,only){const E=estimates();const rounds=[...new Set(P().map(p=
       if(p.format==='cons'){h+=listView(p)+'</div>';return}
       h+=`<table class="st"><tr><th></th><th>Team</th><th class="n">W-L</th><th class="n">Sets</th><th class="n">Pt ratio</th></tr>`;
       if(!st.rows.length)for(let i=0;i<psize(p);i++)h+=`<tr><td class="mut">${i+1}</td><td class="mut">${esc(slotLabel(p,i))}</td><td></td><td></td><td></td></tr>`;
-      st.rows.forEach(x=>{h+=`<tr class="${x.id===S.hl?'hl':''}"><td class="b">${x.place?ord(x.place):'<span class="mut">'+x.seed+'</span>'}</td><td><span class="tlink" data-act="team" data-id="${x.id}">${esc(tname(x.id))}</span>${callBtn(x.id)}<br>${tmeta(x.id)}${tmeta(x.id)?'<br>':''}${teamStatus(x.id)}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.sw}-${x.sl}</td><td class="n">${x.pa?(x.pf/x.pa).toFixed(2):x.pf?'—':''}</td></tr>`});
+      st.rows.forEach(x=>{h+=`<tr class="${x.id===S.hl?'hl':''}"><td class="b">${x.place?ord(x.place):'<span class="mut">'+x.seed+'</span>'}</td><td><span class="tlink" data-act="team" data-id="${x.id}">${esc(tname(x.id))}</span>${callBtn(x.id)}${streamBtn(x.id)}${lookLine(x.id)}<br>${tmeta(x.id)}${tmeta(x.id)?'<br>':''}${teamStatus(x.id)}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.sw}-${x.sl}</td><td class="n">${x.pa?(x.pf/x.pa).toFixed(2):x.pf?'—':''}</td></tr>`});
       h+='</table>'+tieNote(p);
       allMatches().filter(mi=>mi.p.id===p.id).forEach(mi=>{const t=tally(mi.m);
         const stx=timeTxt(mi)+` <span class="mut">Ct ${mi.court}</span>`;
@@ -1018,9 +1031,9 @@ function vScorePublic(mi){const m=mi.m||blankMatch();const t=tally(m);const fina
   {const md=openMed(m);if(md&&!final)h+=`<div class="tobar" style="background:#b42318"><div class="sp"><div class="sm" style="opacity:.95">MEDICAL TIMEOUT · ${esc(tname(md.team==='A'?mi.a:mi.b))}</div></div></div>`}
   if(!final){h+=`<div class="sm mut b" style="text-align:center;margin:12px 0 6px;letter-spacing:.5px">${mi.st==='live'?'SET '+(cur+1)+' · FIRST TO '+setTarget(cur):'NOT STARTED'}</div><div class="pubsb">`+
     ['A','B'].map(side=>{const k=side==='A'?0:1;const used=(m.timeouts||[]).find(x=>x.team===side&&x.set===cur);
-      return`<div class="pubt ${side==='A'?'a':'b'}"><div class="nm">${nm(side)}</div><div class="big">${sets[cur][k]||0}</div><div class="sm mut">${used?(used.end?'Timeout used':'In timeout'):'&nbsp;'}</div></div>`}).join('')+'</div>'}
+      const tid=side==='A'?mi.a:mi.b;return`<div class="pubt ${side==='A'?'a':'b'}"><div class="nm">${nm(side)}${streamBtn(tid)}${lookLine(tid)}</div><div class="big">${sets[cur][k]||0}</div><div class="sm mut">${used?(used.end?'Timeout used':'In timeout'):'&nbsp;'}</div></div>`}).join('')+'</div>'}
   if(mi.st!=='up')h+=`<div class="card" style="margin-top:12px"><h2>Scoreboard</h2><table class="st pubtab"><tr><th>Team</th>${played.map(i=>`<th class="n">Set ${i+1}</th>`).join('')}<th class="n">Sets</th></tr>`+
-    ['A','B'].map(side=>{const k=side==='A'?0:1;return`<tr class="${t.winner===side?'win':''}"><td><span class="tlink" data-act="team" data-id="${side==='A'?mi.a:mi.b}">${nm(side)}</span></td>${played.map(i=>{const s=sets[i];const w=setWinner(s,i);return`<td class="n ${w===side?'b':''}">${mi.st==='up'?'–':s[k]}</td>`}).join('')}<td class="n b">${side==='A'?t.A:t.B}</td></tr>`}).join('')+'</table>'+
+    ['A','B'].map(side=>{const k=side==='A'?0:1;return`<tr class="${t.winner===side?'win':''}"><td><span class="tlink" data-act="team" data-id="${side==='A'?mi.a:mi.b}">${nm(side)}</span>${streamBtn(side==='A'?mi.a:mi.b)}</td>${played.map(i=>{const s=sets[i];const w=setWinner(s,i);return`<td class="n ${w===side?'b':''}">${mi.st==='up'?'–':s[k]}</td>`}).join('')}<td class="n b">${side==='A'?t.A:t.B}</td></tr>`}).join('')+'</table>'+
     `${final?`<div class="okline" style="margin-top:8px">Final · ${nm(t.winner)} win ${Math.max(t.A,t.B)}–${Math.min(t.A,t.B)}</div>`:''}</div>`;
   const TO=(m.timeouts||[]).slice().sort((a,b)=>a.start-b.start);
   if(TO.length)h+=`<div class="card"><h2>Timeouts</h2>${TO.map(x=>`<div class="kv"><span>Set ${x.set+1} · ${esc(tname(x.team==='A'?mi.a:mi.b))}</span><span class="sm mut">${fmt(x.start)}${x.end?'':' · now'}</span></div>`).join('')}</div>`;
@@ -1047,7 +1060,7 @@ function vScore(){const mi=S.sel&&findMatch(S.sel);
     let tob;if(used&&!used.end)tob=`<button class="tob over" disabled>Timeout running</button>`;
     else if(used){const d=used.end-used.start;tob=`<button class="tob used ${d>toMs?'over':''}" disabled>TO used at ${fmt(used.start)} · ${mmss(d)}${d>toMs?' OVER':''}</button>`}
     else tob=`<button class="tob" data-act="to" data-id="${mi.id}" data-side="${side}" ${final||run?'disabled':''}>Call timeout (${C().toSec??60}s)</button>`;
-    h+=`<div class="tp ${side==='A'?'a':'b'}"><div class="nm">${esc(side==='A'?mi.aL:mi.bL)}${callBtn(side==='A'?mi.a:mi.b)}</div>${(side==='A'?mi.a:mi.b)?`<div><span class="tlink sm" data-act="team" data-id="${side==='A'?mi.a:mi.b}">Schedule ›</span></div>`:''}<div class="sets">Sets won: ${side==='A'?t.A:t.B}</div>
+    h+=`<div class="tp ${side==='A'?'a':'b'}"><div class="nm">${esc(side==='A'?mi.aL:mi.bL)}${callBtn(side==='A'?mi.a:mi.b)}${streamBtn(side==='A'?mi.a:mi.b)}</div>${lookLine(side==='A'?mi.a:mi.b)}<div>${tinfoBtn(side==='A'?mi.a:mi.b)}</div>${(side==='A'?mi.a:mi.b)?`<div><span class="tlink sm" data-act="team" data-id="${side==='A'?mi.a:mi.b}">Schedule ›</span></div>`:''}<div class="sets">Sets won: ${side==='A'?t.A:t.B}</div>
     <input class="big" type="number" inputmode="numeric" min="0" value="${v}" data-chg="pt" data-id="${mi.id}" data-side="${side}" data-set="${set}" ${final?'disabled':''}>
     <div class="pm"><button class="minus" data-act="pt" data-id="${mi.id}" data-side="${side}" data-set="${set}" data-d="-1" ${final?'disabled':''}>−</button><button class="plus" data-act="pt" data-id="${mi.id}" data-side="${side}" data-set="${set}" data-d="1" ${final?'disabled':''}>+1</button></div>${tob}${(()=>{const mm=meds(m)[side];const anyOpen=openMed(m);if(mm)return mm.end?`<button class="tob used" disabled>✚ Medical used at ${fmt(mm.at)} · ${mmss(mm.end-(mm.start||mm.at)).replace('+','')}</button>`:`<button class="tob over" disabled>✚ Medical in progress</button>`;return`<button class="tob" style="color:#b42318;border-color:#f2c4c4" data-act="med" data-id="${mi.id}" data-side="${side}" ${final||!canScore()||anyOpen?'disabled':''}>✚ Medical timeout</button>`})()}</div>`});
   h+='</div>';
@@ -1071,6 +1084,7 @@ function vTeam(){const id=S.team;const t=(C().teams||[]).find(x=>x.id===id);if(!
   const when=mi=>mi.st==='up'?E[mi.id]:mi.m.startedAt;mine.sort((a,b)=>(poolDay(a.p)-poolDay(b.p))||(when(a)-when(b))||(a.seq-b.seq));
   const lab=mi=>(mi.p.div?'':'')+(isBr(mi.p)?shortName(mi.p).replace(/\s*\(.*\)/,'')+' · '+mi.d.lab:shortName(mi.p)+' · M'+mi.n);
   let h=`<button class="btn" data-act="back">‹ Back</button><div class="dtitle" style="display:block"><div class="sm mut b">${esc(t.div||'')}${(divInfo(t.div).sub)?' · '+esc(divInfo(t.div).sub):''}</div><div style="font-size:24px;font-weight:800;color:var(--deep);letter-spacing:-.4px;line-height:1.15;margin-top:2px">${esc(t.name)}</div><div style="margin-top:4px">${tmeta(id)} ${teamStatus(id)}</div></div>`;
+  if(streamBtn(id)||tx(id).look||canEditTeam(id))h+=`<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">${tx(id).stream&&okStream(tx(id).stream)?`<a class="btn pri" href="${esc(tx(id).stream)}" target="_blank" rel="noopener nofollow" data-trk="Live stream">🎥 Watch live</a>`:''}${tx(id).look?`<span>✏️ <b>${esc(tx(id).look)}</b></span>`:''}</div>${tinfoBtn(id)}</div>`;
   h+=contactsCard(id);
   h+=`<div class="card"><h2>Schedule</h2>`;let day=null;
   if(!mine.length)h+='<div class="mut sm">No matches scheduled yet.</div>';
@@ -1142,8 +1156,16 @@ function vSetup(){const c=C();let h=`<div class="card"><h2>Player contacts <span
   h+=`<div class="card"><h2>Data</h2><div class="btns"><button class="btn" data-act="demo">Load demo event</button><button class="btn warn" data-act="clear">Clear all scores</button></div></div>`;
   return h}
 
-function renderModal(){const el=document.getElementById('modal');const md=S.modal;if(!md){el.innerHTML='';return}
-  if(md.t==='me'){const m0=me()||{};el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Signed in</h3><p><b>${esc((m0.first||'')+' '+(m0.last||''))}</b>${m0.role?` · ${esc(m0.role)}`:''}</p><p class="sm mut">You can keep score. Your name shows in each match’s edit history.</p><div class="btns"><button class="btn" data-act="signout">Sign out</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
+function renderModal(){const el=document.getElementById('modal');const md=S.modal;const k=md?md.t+':'+(md.id||''):'';const ae=document.activeElement;
+  if(md&&el.dataset.k===k&&ae&&el.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;el.dataset.k=k;renderModal0()}
+function renderModal0(){const el=document.getElementById('modal');const md=S.modal;if(!md){el.innerHTML='';return}
+  if(md.t==='tinfo'){const x=tx(md.id);el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${esc(tname(md.id))}</h3>
+    <label class="f">🎥 Live stream link</label><input type="text" id="ti_stream" value="${esc(x.stream||'')}" placeholder="instagram.com/yourname" autocapitalize="off" autocorrect="off">
+    <div class="legend">Paste your Instagram profile link (instagram.com/yourname). When you go live, fans tap 🎥 Live and land on your stream. TikTok, YouTube and Facebook links work too.</div>
+    <label class="f">✏️ Jersey / note</label><input type="text" id="ti_look" maxlength="40" value="${esc(x.look||'')}" placeholder="Pink top, black bottoms">
+    <div class="legend">Helps fans find you on the court. 40 characters max.</div>
+    <div class="btns"><button class="btn pri" data-act="tisave" data-id="${md.id}">Save</button>${x.stream||x.look?`<button class="btn" data-act="ticlear" data-id="${md.id}">Clear</button>`:''}<button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
+  if(md.t==='me'){const m0=me()||{};el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Signed in</h3><p><b>${esc((m0.first||'')+' '+(m0.last||''))}</b>${m0.role?` · ${esc(m0.role)}`:''}</p><p class="sm mut">You can keep score. Your name shows in each match’s edit history.</p><label class="f">Your athlete’s team</label>${teamSelect('me_team',m0.team||'')}<div class="legend">You can add the 🎥 live link and ✏️ jersey note for this team only.</div><div class="btns"><button class="btn pri" data-act="meteam">Save team</button><button class="btn" data-act="signout">Sign out</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
   if(md.t==='calls'){el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Call ${esc(tname(md.id))}</h3>${callLinks(md.id)||'<p class="mut sm">No contacts for this team.</p>'}<div class="btns"><button class="btn" data-act="team" data-id="${md.id}">Team schedule</button><button class="btn" data-act="close">Close</button></div></div></div>`;return}
   if(md.t==='admin'){const ad=realAdmin()&&C().adminHash;el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>${ad?'Admin unlocked':'Admin sign-in'}</h3>${ad?'<p class="sm mut">This phone can edit courts, times, work teams and setup.</p><div class="sm b" style="margin-top:6px">View the app as</div><div class="seg3">'+[['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${viewAs()===k?'on':''}" data-act="viewas" data-v="${k}">${l}</button>`).join('')+'</div><div class="legend">Scorer: what a signed-in parent or player sees. Public: what grandma sees with no sign-in. Your admin access stays on. Tap this button anytime to switch back.</div><div class="btns"><button class="btn warn" data-act="lock">Lock this phone</button><button class="btn" data-act="close">Close</button></div>':
     '<p class="sm mut">Enter the admin code to edit courts, times, work teams and setup on this phone.</p><input type="text" id="acode" inputmode="numeric" autocomplete="off" placeholder="Admin code"><div class="btns"><button class="btn pri" data-act="unlock">Unlock</button><button class="btn" data-act="close">Cancel</button></div>'}</div></div>`;return}
@@ -1183,10 +1205,16 @@ function demoCfg(){const names=['Avery / Blake','Carter / Dunn','Ellis / Frost',
 
 // ---------- actions ----------
 const A={
+  tinfo:d=>{if(!canScore()){toast('Sign in to add a live link or jersey');A.signin();return}if(!canEditTeam(d.id)){toast('You can only edit your own team');return}S.modal={t:'tinfo',id:d.id};renderModal()},
+  tisave:d=>{const st=((document.getElementById('ti_stream')||{}).value||'').trim();const lk=((document.getElementById('ti_look')||{}).value||'').trim().slice(0,40);
+    const url=st&&!/^https?:\/\//i.test(st)?'https://'+st:st;if(url&&!okStream(url)){toast('Use an Instagram, TikTok, YouTube or Facebook link');return}
+    setTeamInfo(d.id,{stream:url,look:lk});S.modal=null;renderModal();toast('Saved')},
+  ticlear:d=>{setTeamInfo(d.id,{stream:'',look:''});S.modal=null;renderModal();toast('Cleared')},
   tntog:d=>{S.tn=S.tn===d.id?null:d.id;render()},
   mebtn:()=>{if(me()){S.modal={t:'me'};renderModal()}else A.signin()},
   signin:()=>{if(S.view!=='signin')S.prevView=S.view;S.view='signin';S.modal=null;renderModal();render();window.scrollTo(0,0)},
   signback:()=>{S.view=S.prevView||'home';render()},
+  meteam:async()=>{const t=((document.getElementById('me_team')||{}).value||'');const m0=me();if(!m0)return;const r={...m0,team:t};lsSet('p1440me',r);S.modal=null;renderModal();render();toast(t?'Team saved: '+tname(t):'Team cleared');try{await store.register(r)}catch(e){}},
   signout:()=>{try{localStorage.removeItem('p1440me')}catch(e){}S.modal=null;render();toast('Signed out. You can still follow scores.')},
   viewas:d=>{S.viewAs=d.v;try{localStorage.setItem('p1440view',d.v)}catch(e){}S.modal=null;renderModal();S.contacts=undefined;render();toast(d.v==='admin'?'Admin view':d.v==='scorer'?'Viewing as a scorer':'Viewing as the public')},
   mreset:d=>{const mi=findMatch(d.id);if(!mi||!mi.m)return;const zero=(mi.m.sets||[]).every(x=>!x||(!x[0]&&!x[1]))&&!(mi.m.timeouts||[]).length;
@@ -1196,18 +1224,19 @@ const A={
     toast('Match reset to not started')},
   histtog:()=>{S.hist=!S.hist;render()},
   calls:d=>{S.modal={t:'calls',id:d.id};renderModal()},
-  join:async()=>{const g=k=>((document.getElementById('g_'+k)||{}).value||'').trim();const r={first:g('first'),last:g('last'),phone:g('phone'),email:g('email'),role:g('role'),optin:!!(document.getElementById('g_optin')||{}).checked};
+  join:async()=>{const g=k=>((document.getElementById('g_'+k)||{}).value||'').trim();const r={first:g('first'),last:g('last'),phone:g('phone'),email:g('email'),role:g('role'),team:g('team'),optin:!!(document.getElementById('g_optin')||{}).checked};
     if(!r.first||!r.last){toast('Please enter your first and last name');return}
     if(r.phone.replace(/\D/g,'').length<10){toast('Please enter a 10-digit phone number');return}
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)){toast('Please enter a valid email');return}
     if(!r.role){toast('Please pick who you are');return}
+    if((r.role==='Player'||r.role==='Parent')&&!r.team){toast('Please choose your athlete’s team');return}
     const btn=document.getElementById('g_go');if(btn){btn.disabled=true;btn.textContent='One sec…'}
     let pending=false;try{await store.register(r)}catch(e){pending=true}
     lsSet('p1440me',{...r,pending});try{if(!localStorage.getItem('p1440name'))localStorage.setItem('p1440name',r.first+' '+r.last)}catch(e){}
     document.activeElement&&document.activeElement.blur&&document.activeElement.blur();S.view=S.prevView||'home';render();window.scrollTo(0,0);toast('Signed in as '+r.first+'. You can keep score now.')},
   insload:()=>{S.ins=null;S.insErr=null;loadInsights()},
   sucsv:()=>{const L=(S.ins&&S.ins.signups)||[];const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-    const csv=['First,Last,Phone,Email,Who,Updates OK,Signed up'].concat(L.map(x=>[x.first,x.last,x.phone,x.email,x.role,x.optin?'Yes':'No',x.at?new Date(x.at).toLocaleString():''].map(q).join(','))).join('\n');
+    const csv=['First,Last,Phone,Email,Who,Team,Updates OK,Signed up'].concat(L.map(x=>[x.first,x.last,x.phone,x.email,x.role,x.team?tname(x.team):'',x.optin?'Yes':'No',x.at?new Date(x.at).toLocaleString():''].map(q).join(','))).join('\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='p1440-live-signups.csv';document.body.appendChild(a);a.click();a.remove()},
   ctclear:async()=>{if(!confirm('Remove all player contacts from p1440 Live?'))return;try{await store.saveContacts(adminCode(),{teams:{}});S.contacts={teams:{}};render();toast('Contacts removed')}catch(e){toast('Not saved: '+(e.message||'try again'))}},
   pool:d=>navTo(()=>{S.pool=d.id||null}),
