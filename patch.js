@@ -87,3 +87,99 @@ document.addEventListener('click',e=>{const res=document.getElementById('nqres')
   if(e.target.closest('#nqres [data-act]')){S.nq='';const i=document.getElementById('nq');if(i){i.value='';i.blur()}setTimeout(()=>{const r2=document.getElementById('nqres');if(r2)r2.innerHTML=''},0);return}
   if(!e.target.closest('nav.navq'))res.innerHTML=''},true);
 document.addEventListener('click',e=>{if(e.target.closest('.logo'))A.div({d:''})});
+// Dec 15: no-shows and injuries.
+//  1) Late team: scorers mark a team "not here" before the match; a timer shows on the Courts flags. Director decides.
+//  2) Injury retirement (admin): opponent wins; sets and points played so far count; the unfinished set (and a 3rd set if needed) go to the opponent.
+//  3) Team withdrawal (admin): before its Round 1 pool starts, a 4-team pool becomes a 3-team round robin. Otherwise the team drops to last
+//     in its current pool so the next team in line moves up; every remaining match is a forfeit win for the opponent; its work duties flag "sub needed".
+(function(){var st=document.createElement('style');st.textContent='.wdpill{display:inline-block;background:#fde8e8;color:#b42318;border-radius:99px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px;vertical-align:middle;white-space:nowrap}.retpill{display:inline-block;background:#fff4e5;color:#9a5b00;border-radius:99px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px}.latebox{border:2px solid #f2c4c4;background:#fff7f7}';document.head.appendChild(st)})();
+function wdList(){return(C().wd||[])}
+function wdSet(){if(memo.wds)return memo.wds;return memo.wds=new Set(wdList().map(r=>r.id))}
+function wdRec(id){return wdList().find(r=>r.id===id)}
+// a match left against a withdrawn team is a forfeit win for the opponent (played matches stand)
+window.result=(function(orig){return function(p,n){const r=orig(p,n);if(r)return r;const W=wdSet();if(!W.size)return r;const k='rw:'+mid(p,n);if(k in memo)return memo[k];memo[k]=null;
+  const d=defs(p).find(x=>x.n===n);if(!d)return null;const m=S.matches[mid(p,n)];if(m&&(m.startedAt||m.finishedAt))return null;
+  const a=(m&&m.swapA)||refTeam(p,d.a),b=(m&&m.swapB)||refTeam(p,d.b);if(!a||!b)return null;const wa=W.has(a),wb=W.has(b);if(!wa&&!wb)return null;
+  const at=(wdRec(wa?a:b)||{}).at||now();const vm={sets:[[0,0],[0,0],[0,0]],timeouts:[],forfeit:wa?'A':'B',wd:true,startedAt:at,finishedAt:at};const t=tally(vm);
+  return memo[k]={a,b,winner:wa?b:a,loser:wa?a:b,m:vm,t}}})(result);
+// the withdrawn team drops to last, so everyone below moves up (unless the next round had already started when they withdrew)
+window.standings=(function(orig){return function(p){const r=orig(p);const W=wdSet();if(!W.size||r._wd||!r.rows||!r.rows.length)return r;r._wd=1;
+  const frozen=wdList().some(x=>(x.keep||[]).includes(p.id));if(frozen)return r;
+  const keep=r.rows.filter(x=>!W.has(x.id)),out=r.rows.filter(x=>W.has(x.id));if(!out.length)return r;r.rows=keep.concat(out);if(r.complete)r.rows.forEach((x,i)=>x.place=i+1);return r}})(standings);
+// a pool that became a 3-team pool before play: its old 4th-place spot is the withdrawn team (every match it has is a forfeit win)
+window.placeTeam=(function(orig){return function(pid,place){const q=pool(pid);if(q&&q.ghost&&place===psize(q)+1){const s=standings(q);return s.complete?q.ghost:null}return orig(pid,place)}})(placeTeam);
+window.allMatches=(function(orig){return function(){const L=orig();if(L._wd)return L;L._wd=1;const W=wdSet();if(!W.size)return L;
+  L.forEach(mi=>{if(mi.st!=='final'&&!(mi.m&&mi.m.startedAt)&&mi.a&&mi.b&&(W.has(mi.a)||W.has(mi.b))){const r=result(mi.p,mi.n);if(r){mi.m=r.m;mi.st='final';mi.wdv=true}}
+    if(mi.st!=='final'&&mi.work&&W.has(mi.work)){mi.wdWork=mi.work;mi.work=null;mi.wL='Sub needed ('+tname(mi.wdWork)+' withdrew)'}});return L}})(allMatches);
+window.teamStatus=(function(orig){return function(id){const r=wdRec(id);if(r)return`<span class="chip" style="background:#fde8e8;color:#b42318">Withdrew ${fmt(r.at)}</span>`;return orig(id)}})(teamStatus);
+window.flags=(function(orig){return function(){const F=orig();if(F._x)return F;F._x=1;
+  allMatches().forEach(mi=>{const m=mi.m;if(mi.st!=='up'||!m||!m.late||m.startedAt)return;['A','B'].forEach(sd=>{const l=m.late[sd];if(!l||l.here)return;
+    F.unshift({c:mi.court,lvl:'red',txt:`Ct ${mi.court}: <b>${esc(sd==='A'?mi.aL:mi.bL)}</b> not here for ${esc(mi.p.name)} ${esc(isBr(mi.p)?mi.d.lab:'M'+mi.n)} · marked late ${fmt(l.at)} (<span data-since="${l.at}"></span>)${l.by?' by '+esc(l.by):''}`})})});
+  allMatches().forEach(mi=>{if(mi.wdWork&&mi.st!=='final'&&!(mi.m&&mi.m.workOverride))F.push({c:mi.court,lvl:'amber',txt:`Ct ${mi.court}: work team needed for ${esc(mi.p.name)} ${esc(isBr(mi.p)?mi.d.lab:'M'+mi.n)} ~${fmt(estimates()[mi.id])}. <b>${esc(tname(mi.wdWork))}</b> withdrew. Open the match to pick a sub.`})});
+  return F}})(flags);
+// --- retirement math: keep the score so far, finish the current set (and a 3rd if needed) for the opponent
+function retireSets(sets,side){const S2=clone(sets||[[0,0],[0,0],[0,0]]);while(S2.length<3)S2.push([0,0]);const kR=side==='A'?0:1,kO=1-kR;let o=0,r=0;
+  for(let i=0;i<3;i++){const w=setWinner(S2[i],i);if(w){if((w==='A')===(side==='A'))r++;else o++;continue}if(o>=2)break;
+    S2[i][kO]=Math.max(setTarget(i),S2[i][kR]+2);o++;if(o>=2)break}
+  return S2}
+Object.assign(A,{
+  late:d=>{editMatch(d.id,m=>{m.late=m.late||{};m.late[d.side]={at:now(),by:myName()||''}});toast('Marked late. The tournament desk sees it on Courts.')},
+  latehere:d=>editMatch(d.id,m=>{if(m.late&&m.late[d.side])m.late[d.side].here=now()}),
+  retmodal:d=>{S.modal={t:'retire',id:d.id};renderModal()},
+  retire:d=>{if(!isAdmin())return;S.modal=null;renderModal();editMatch(d.id,m=>{const t0=now();m.retired={side:d.side,at:t0,orig:clone(m.sets||[[0,0],[0,0],[0,0]]),set:tally(m).cur};m.sets=retireSets(m.sets,d.side);
+    if(!m.startedAt)m.startedAt=t0;m.finishedAt=t0;(m.timeouts||[]).forEach(x=>{if(!x.end)x.end=t0});Object.values(m.meds||{}).forEach(x=>{if(x&&!x.end)x.end=t0});if(m.medical&&!m.medical.end)m.medical.end=t0});toast('Retirement recorded')},
+  unretire:d=>{if(!isAdmin())return;editMatch(d.id,m=>{if(m.retired){m.sets=m.retired.orig;delete m.retired}delete m.finishedAt})},
+  wdmodal:d=>{S.modal={t:'withdraw',id:d.id};renderModal()},
+  withdraw:d=>{if(!isAdmin())return;const id=d.id;const c=clone(C());c.wd=(c.wd||[]).filter(x=>x.id!==id);const rec={id,at:now(),keep:[]};
+    const pl=wdPlan(id);if(pl.pool){const q=c.pools.find(x=>x.id===pl.pool.id);rec.pool={id:q.id,format:q.format,slots:clone(q.slots)};q.format='rr';q.slots=q.slots.filter(s=>s.t!==id);q.ghost=id}
+    rec.keep=pl.keep;c.wd.push(rec);S.modal=null;renderModal();saveCfg(c);toast(tname(id)+' withdrawn')},
+  reinstate:d=>{if(!isAdmin())return;const c=clone(C());const rec=(c.wd||[]).find(x=>x.id===d.id);if(!rec)return;
+    if(rec.pool){const q=c.pools.find(x=>x.id===rec.pool.id);if(q){q.format=rec.pool.format;q.slots=rec.pool.slots;delete q.ghost}}
+    c.wd=c.wd.filter(x=>x.id!==d.id);saveCfg(c);toast(tname(d.id)+' reinstated')}
+});
+A.reopen=(function(orig){return function(d){const mi=findMatch(d.id);if(mi&&mi.m&&mi.m.retired)return A.unretire(d);return orig(d)}})(A.reopen);
+// what a withdrawal will do right now
+function wdPlan(id){const AM=allMatches();const started=q=>AM.some(mi=>mi.p.id===q.id&&mi.m&&(mi.m.startedAt||mi.m.finishedAt)&&!mi.wdv);
+  const r1=P().find(q=>(q.round||1)===1&&!isBr(q)&&(q.slots||[]).some(s=>s.t===id));
+  if(r1&&!started(r1)&&psize(r1)===4&&(r1.format==='mod'||r1.format==='rr4'))return{pool:r1,keep:[],txt:`<b>${esc(r1.name)}</b> hasn’t started, so it becomes a <b>3-team round robin</b> (each team plays 2 and works 1). No other pool or court changes. In later rounds, whoever draws the empty spot gets a forfeit win.`};
+  const mine=P().filter(q=>!isBr(q)&&[...Array(psize(q)).keys()].some(i=>slotTeam(q,i)===id));
+  const down=q=>P().filter(x=>(x.slots||[]).some(s=>s.p===q.id||(s.pools||[]).includes(q.id)));
+  const keep=mine.filter(q=>standings(q).complete&&down(q).some(started)).map(q=>q.id);
+  const cur=mine.filter(q=>!keep.includes(q.id)).sort((a,b)=>(a.round||1)-(b.round||1))[0];
+  const left=AM.filter(mi=>mi.st!=='final'&&(mi.a===id||mi.b===id)).length,wk=AM.filter(mi=>mi.st!=='final'&&mi.work===id).length;
+  return{keep,txt:`Matches already played stand.${cur?` In <b>${esc(cur.name)}</b> they drop to last, so the next team in line moves up into the next round.`:''} ${left?`Their ${left} remaining match${left>1?'es become forfeit wins':' becomes a forfeit win'} for the opponent.`:'Any match they would still reach becomes a forfeit win for the opponent.'}${wk?` ${wk} work dut${wk>1?'ies':'y'} will show <b>Sub needed</b> on Courts.`:''}`}}
+window.renderModal0=(function(orig){return function(){const el=document.getElementById('modal');const md=S.modal;
+  if(md&&md.t==='retire'){const mi=findMatch(md.id);if(!mi)return orig();const t=tally(mi.m||blankMatch());
+    const prev=sd=>{const ss=retireSets((mi.m||{}).sets,sd);const fin=tally({sets:ss});return ss.slice(0,fin.A+fin.B).map(v=>v[0]+'-'+v[1]).join(', ')};
+    el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Injury retirement · Ct ${mi.court}</h3><div class="sm mut" style="margin:4px 0 10px">Which team can’t finish? The other team wins. Sets and points played so far count; the rest of set ${t.cur+1}${t.cur<2?' (and a 3rd set if needed)':''} goes to the opponent.</div>
+      <div class="btns" style="flex-direction:column;align-items:stretch">${['A','B'].map(sd=>`<button class="btn warn" data-act="retire" data-id="${mi.id}" data-side="${sd}" ${(sd==='A'?mi.a:mi.b)?'':'disabled'} style="text-align:left">${esc(sd==='A'?mi.aL:mi.bL)} retires<div class="sm" style="font-weight:400">Final: ${esc(prev(sd))}</div></button>`).join('')}<button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
+  if(md&&md.t==='withdraw'){const id=md.id;const pl=wdPlan(id);
+    el.innerHTML=`<div class="bg" data-act="bgclose"><div class="sheet"><h3>Withdraw ${esc(tname(id))}?</h3><div class="sm" style="margin:6px 0 12px;line-height:1.45">${pl.txt}</div><div class="legend">You can reinstate them from this team’s page if it was a mistake.</div>
+      <div class="btns"><button class="btn warn" data-act="withdraw" data-id="${id}">Withdraw team</button><button class="btn" data-act="close">Cancel</button></div></div></div>`;return}
+  return orig()}})(renderModal0);
+// match screen: late buttons (scorers), retirement button + notes (admin)
+window.vScore=(function(orig){return function(){let h=orig.apply(this,arguments);const mi=S.sel&&findMatch(S.sel);if(!mi)return h;const m=mi.m||{};
+  if(m.retired){const nm=m.retired.side==='A'?mi.aL:mi.bL,op=m.retired.side==='A'?mi.bL:mi.aL;h=h.replace('<div class="setsel">',`<div class="card"><b>${esc(nm)}</b> retired (injury) in set ${(m.retired.set||0)+1} at ${fmt(m.retired.at)}. Score so far counts; the rest went to ${esc(op)}.${isAdmin()?` <button class="btn" data-act="unretire" data-id="${mi.id}" style="margin-left:6px">Undo retirement</button>`:''}</div><div class="setsel">`);
+    if(!canScore())h=h.replace('<h2>Scoreboard</h2>',`<h2>Scoreboard</h2><div class="sm" style="margin:-4px 0 8px"><b>${esc(nm)}</b> retired (injury) in set ${(m.retired.set||0)+1}.</div>`)}
+  if(mi.wdv){const sd=m.forfeit;h=h.replace(/<div class="card"><b>([^<]*)<\/b> forfeited\.<\/div>/,`<div class="card"><b>$1</b> withdrew from the event. ${esc(sd==='A'?mi.bL:mi.aL)} wins by forfeit.</div>`)}
+  if(isAdmin()&&mi.st!=='final')h=h.replace(`data-t="forfeit" data-id="${mi.id}">Forfeit</button>`,`data-t="forfeit" data-id="${mi.id}">Forfeit</button><button class="btn warn" data-act="retmodal" data-id="${mi.id}">✚ Injury retirement</button>`);
+  if(canScore()&&mi.st==='up'&&mi.a&&mi.b){const L=m.late||{};
+    const row=sd=>{const l=L[sd];const nm=sd==='A'?mi.aL:mi.bL;if(l&&!l.here)return`<div class="kv" style="align-items:center"><span><b>${esc(nm)}</b> · late <span data-since="${l.at}"></span></span><button class="btn" data-act="latehere" data-id="${mi.id}" data-side="${sd}">Here now</button></div>`;
+      return`<button class="btn" data-act="late" data-id="${mi.id}" data-side="${sd}" style="width:100%;text-align:left;margin-top:6px">⏱ ${esc(nm)} not here</button>`};
+    const any=['A','B'].some(sd=>L[sd]&&!L[sd].here);
+    h=h.replace('<div class="setsel">',`<div class="card ${any?'latebox':''}"><h2>Team not here at match time?</h2><div class="legend" style="margin:-4px 0 6px">Tap the missing team. A timer starts and the tournament desk is alerted.</div>${row('A')}${row('B')}</div><div class="setsel">`)}
+  return h}})(vScore);
+window.vScorePublic=(function(orig){return function(mi){let h=orig(mi);const m=mi.m||{};
+  if(m.retired){const nm=m.retired.side==='A'?mi.aL:mi.bL;h=h.replace('<h2>Scoreboard</h2>',`<h2>Scoreboard</h2><div class="sm" style="margin:-4px 0 8px"><b>${esc(nm)}</b> retired (injury) in set ${(m.retired.set||0)+1}.</div>`)}
+  if(mi.wdv)h=h.replace(/forfeited\./,'withdrew from the event.');return h}})(vScorePublic);
+// team page: withdrawn banner, admin withdraw / reinstate
+window.vTeam=(function(orig){return function(){let h=orig.apply(this,arguments);const id=S.team;const r=wdRec(id);
+  const ban=r?`<div class="card" style="border:2px solid #f2c4c4;background:#fff7f7"><b>Withdrew from the event</b> · ${fmt(r.at)}<div class="sm mut">Matches already played stand. Remaining opponents win by forfeit.</div>${isAdmin()?`<div class="btns"><button class="btn" data-act="reinstate" data-id="${id}">Reinstate team</button></div>`:''}</div>`:'';
+  const adm=!r&&isAdmin()&&(C().teams||[]).some(t=>t.id===id)?`<div class="card"><h2>Injury or no-show</h2><div class="legend" style="margin:-4px 0 8px">Team can’t continue in the event?</div><button class="btn warn" data-act="wdmodal" data-id="${id}">Withdraw team…</button></div>`:'';
+  const i=h.indexOf('<div class="card"><h2>Schedule</h2>');if(i<0)return h+ban+adm;return h.slice(0,i)+ban+h.slice(i)+adm}})(vTeam);
+// tags in lists
+function wdTags(){const app=document.getElementById('app');if(!app)return;const W=wdSet();
+  if(W.size)app.querySelectorAll('.tlink[data-id]').forEach(el=>{if(W.has(el.dataset.id)&&!(el.nextElementSibling&&el.nextElementSibling.classList.contains('wdpill')))el.insertAdjacentHTML('afterend','<span class="wdpill">Withdrew</span>')});
+  app.querySelectorAll('.mrow[data-id]').forEach(el=>{const mi=findMatch(el.dataset.id);if(!mi||!mi.m)return;const hd=el.querySelector('.h');if(!hd||hd.querySelector('.retpill'))return;
+    if(mi.m.retired)hd.insertAdjacentHTML('beforeend','<span class="retpill">Ret. (injury)</span>');else if(mi.wdv)hd.insertAdjacentHTML('beforeend','<span class="retpill">Withdrew</span>')})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{wdTags()}catch(e){}return r}})(render);
