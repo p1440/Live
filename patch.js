@@ -57,3 +57,33 @@ function boxStandings(){const app=document.getElementById('app');if(!app)return;
     const box=document.createElement('div');box.className='stbox';box.innerHTML='<div class="stlab">STANDINGS</div>';const nx=tb.nextElementSibling;tb.parentNode.insertBefore(box,tb);box.appendChild(tb);
     if(nx&&nx.querySelector&&nx.querySelector('[data-act="tntog"]'))box.appendChild(nx)})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{boxStandings()}catch(e){}return r}})(render);
+// Dec 15: public and scorer views - search bar replaces the Divisions tab. Public: Find your athlete. Scorer: Find my court.
+(function(){var st=document.createElement('style');st.textContent='nav.navq{display:block;background:var(--sand);padding:8px 12px;position:relative;overflow:visible}nav.navq .nqw{position:relative;max-width:1100px;margin:0 auto}nav.navq input{width:100%;box-sizing:border-box;border:1.5px solid #d8d0bd;border-radius:12px;padding:10px 12px 10px 36px;font-size:16px;background:#fff}nav.navq .nqi{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.6;pointer-events:none}#nqres{position:absolute;left:12px;right:12px;top:100%;z-index:20;max-height:65vh;overflow-y:auto;max-width:1076px;margin:0 auto}#nqres{background:var(--sand);padding:2px 6px 8px;border-radius:0 0 14px 14px;box-shadow:0 10px 20px rgba(0,0,0,.12)}#nqres:empty{display:none}#nqres .sres{box-shadow:0 6px 18px rgba(0,0,0,.12)}#nqres .ctn{font-size:18px;font-weight:800;color:var(--deep)}body.navq .hero,body.navq #search,body.navq #sres{display:none}.logo{cursor:pointer}';document.head.appendChild(st)})();
+function courtFindHTML(q){q=(q||'').trim().toLowerCase();const AM=allMatches();const E=estimates();
+  const row=(mi,c,extra)=>{if(!mi)return`<div class="sres"><div class="ctn">Court ${c}</div><div class="sm mut">No more matches on this court.</div></div>`;
+    const when=mi.st==='live'?'<span class="pill p-live">Live</span>':'Next · ~'+fmt(E[mi.id]);
+    return`<div class="sres" data-act="open" data-id="${mi.id}"><div class="ctn">Court ${mi.court}</div>${extra?`<div class="sm b">${extra}</div>`:''}<div class="sm mut">${when} · ${esc(mi.p.div||'')} ${esc(shortName(mi.p))} M${mi.n}</div><div class="sm">${esc(mi.aL)} <span class="mut">v</span> ${esc(mi.bL)}</div></div>`};
+  const teamRows=(ids,lim)=>ids.slice(0,lim).map(id=>{const ms=AM.filter(mi=>mi.st!=='final'&&(mi.a===id||mi.b===id||mi.work===id)).sort((x,y)=>(x.st==='live'?0:1)-(y.st==='live'?0:1)||(E[x.id]||0)-(E[y.id]||0));const mi=ms[0];
+    if(!mi)return`<div class="sres"><b>${esc(tname(id))}</b><div class="sm mut">No more matches.</div></div>`;
+    return row(mi,mi.court,esc(tname(id))+' · '+(mi.work===id&&mi.a!==id&&mi.b!==id?'Working':'Playing'))}).join('');
+  if(!q){const t=(me()||{}).team;return t?teamRows([t],1):''}
+  const num=q.replace(/^(ct|court)\s*/,'');
+  if(/^\d+$/.test(num)){const cts=[...new Set(AM.map(m=>m.court))].sort((a,b)=>a-b).filter(c=>String(c).startsWith(num)).slice(0,6);
+    if(!cts.length)return'<div class="sres mut sm">No court found.</div>';return cts.map(c=>{const cs=courtState(c);return row(cs.live||cs.next,c)}).join('')}
+  if(q.length<2)return'';const ids=(C().teams||[]).filter(t=>t.name.toLowerCase().includes(q)).map(t=>t.id);
+  return ids.length?teamRows(ids,8):'<div class="sres mut sm">No team found.</div>'}
+function nqHTML(){const sc=role()==='scorer';return sc?courtFindHTML(S.nq):searchHTML(S.nq)}
+window.renderNav=(function(orig){return function(){const nav=document.getElementById('nav');const pub=S.cfg&&!isAdmin();document.body.classList.toggle('navq',!!pub);
+  if(!pub){if(nav.classList.contains('navq')){nav.classList.remove('navq');delete nav.dataset.r}return orig.apply(this,arguments)}
+  // keep the header buttons current without touching the search box: let the original draw its tabs into a throwaway nav
+  nav.id='nav-q';const dummy=document.createElement('nav');dummy.id='nav';dummy.style.display='none';document.body.appendChild(dummy);let r;
+  try{r=orig.apply(this,arguments)}finally{dummy.remove();nav.id='nav'}const rl=role();
+  if(!(nav.dataset.r===rl&&document.getElementById('nq'))){nav.classList.add('navq');nav.dataset.r=rl;nav.innerHTML=`<div class="nqw"><span class="nqi">🔍</span><input type="search" id="nq" autocomplete="off" placeholder="${rl==='scorer'?'Find my court: court #, player or team':'Find your athlete: player’s first or last name'}" value="${esc(S.nq||'')}"></div><div id="nqres"></div>`}
+  const res=document.getElementById('nqres');const inp=document.getElementById('nq');if(res&&inp&&(document.activeElement===inp||S.nq))res.innerHTML=nqHTML();
+  return r}})(renderNav);
+document.addEventListener('input',e=>{if(e.target.id!=='nq')return;S.nq=e.target.value;const r=document.getElementById('nqres');if(r)r.innerHTML=nqHTML()});
+document.addEventListener('focusin',e=>{if(e.target.id!=='nq')return;const r=document.getElementById('nqres');if(r)r.innerHTML=nqHTML()});
+document.addEventListener('click',e=>{const res=document.getElementById('nqres');if(!res)return;
+  if(e.target.closest('#nqres [data-act]')){S.nq='';const i=document.getElementById('nq');if(i){i.value='';i.blur()}setTimeout(()=>{const r2=document.getElementById('nqres');if(r2)r2.innerHTML=''},0);return}
+  if(!e.target.closest('nav.navq'))res.innerHTML=''},true);
+document.addEventListener('click',e=>{if(e.target.closest('.logo'))A.div({d:''})});
