@@ -183,3 +183,9 @@ function wdTags(){const app=document.getElementById('app');if(!app)return;const 
   app.querySelectorAll('.mrow[data-id]').forEach(el=>{const mi=findMatch(el.dataset.id);if(!mi||!mi.m)return;const hd=el.querySelector('.h');if(!hd||hd.querySelector('.retpill'))return;
     if(mi.m.retired)hd.insertAdjacentHTML('beforeend','<span class="retpill">Ret. (injury)</span>');else if(mi.wdv)hd.insertAdjacentHTML('beforeend','<span class="retpill">Withdrew</span>')})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{wdTags()}catch(e){}return r}})(render);
+// Dec 15: match cards - "Match 1 (M1)", no "1 v 4" seed line, light grey lines between opponents and around the score columns.
+(function(){var st=document.createElement('style');st.textContent='.mrow .tm{padding:5px 0}.mrow .tm+.tm{border-top:1px solid #e3e7ea}.mrow .tm .sc{border-left:1px solid #e3e7ea;align-self:stretch;display:flex;align-items:center;justify-content:center;width:34px}.mrow .tm .nm{padding-right:6px}.mrow>.sm.mut{border-top:1px solid #e3e7ea;padding-top:5px;margin-top:0!important}';document.head.appendChild(st)})();
+function matchLabels(){const app=document.getElementById('app');if(!app)return;
+  app.querySelectorAll('.mrow .h').forEach(h=>{if(h.dataset.ml)return;h.dataset.ml=1;const s=h.children;if(!s.length)return;const m=/^M(\d+)$/.exec(s[0].textContent.trim());
+    if(m)s[0].textContent='Match '+m[1]+' (M'+m[1]+')';if(s[1]&&/^\d+\s*v\s*\d+$/i.test(s[1].textContent.trim()))s[1].remove()})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{matchLabels()}catch(e){}return r}})(render);
