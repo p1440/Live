@@ -36,3 +36,17 @@ function pLines(id,label){const fs=n=>n.length>20?' style="font-size:12.5px"':n.
 (function(){var st=document.createElement('style');st.textContent='.tp .pn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tp .nm .callb,.tp .nm .tbadge{margin-top:3px}';document.head.appendChild(st)})();
 window.vScore=(function(orig){return function(){let h=orig.apply(this,arguments);if(!canScore())return h;const mi=findMatch(S.sel);if(!mi)return h;
   ['a','b'].forEach(k=>{const id=k==='a'?mi.a:mi.b,lab=k==='a'?mi.aL:mi.bL;h=h.split('<div class="tp '+k+'"><div class="nm">'+esc(lab)).join('<div class="tp '+k+'"><div class="nm">'+pLines(id,lab))});return h}})(vScore);
+// Dec 15: pool pages, standings and match cards - each player's name on its own line, never split mid-name.
+(function(){var st=document.createElement('style');st.textContent='.pnb{display:block;white-space:nowrap}.pni{white-space:nowrap}';document.head.appendChild(st)})();
+function fixNames(){const app=document.getElementById('app');if(!app)return;const T=new Set((C().teams||[]).map(t=>t.name));
+  app.querySelectorAll('.tlink, .tm .nm').forEach(el=>{if(el.children.length||el.closest('.gwrap,.bwrap,.bk,.pubtab,.tp'))return;const tx=el.textContent;if(!T.has(tx)||tx.indexOf(' / ')<0)return;
+    el.innerHTML=tx.split(' / ').map(n=>'<span class="pnb">'+esc(n)+'</span>').join('');
+    let n=el.nextSibling;while(n&&((n.nodeType===3&&!n.textContent.trim())||(n.nodeType===1&&n.tagName!=='BR'&&getComputedStyle(n).display==='none')))n=n.nextSibling;if(n&&n.tagName==='BR')n.remove()});
+  const names=[...T].filter(n=>n.indexOf(' / ')>0).sort((x,y)=>y.length-x.length);if(!names.length)return;
+  const re=new RegExp(names.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+  const w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT,{acceptNode:t=>{const pe=t.parentElement;if(!pe||pe.closest('.gwrap,.bwrap,.pni,.pnb,script,style,input,textarea,select'))return NodeFilter.FILTER_REJECT;re.lastIndex=0;return re.test(t.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP}});
+  const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(t=>{const s=t.nodeValue;const frag=document.createDocumentFragment();let last=0;re.lastIndex=0;let m;
+    while((m=re.exec(s))){if(m.index>last)frag.appendChild(document.createTextNode(s.slice(last,m.index)));m[0].split(' / ').forEach((n,i)=>{if(i)frag.appendChild(document.createTextNode(' / '));const sp=document.createElement('span');sp.className='pni';sp.textContent=n;frag.appendChild(sp)});last=m.index+m[0].length}
+    if(last<s.length)frag.appendChild(document.createTextNode(s.slice(last)));t.parentNode.replaceChild(frag,t)})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{fixNames()}catch(e){}return r}})(render);
