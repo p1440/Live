@@ -209,11 +209,14 @@ window.render=(function(orig){return function(){const r=orig.apply(this,argument
    '#ovl .ovb{background:#f5b335;color:#0a202c;border-radius:1.2vw;padding:.3vw 1.6vw;font-weight:900;letter-spacing:.3vw}'+
    '#ovl .ovh .sp{flex:1}#ovl .ovlive{color:#ff6b6b}#ovl .ovlive:before{content:"● "}'+
    '#ovl .ovr{display:flex;align-items:center;padding:1.2vw 2.6vw;gap:2vw}#ovl .ovr+.ovr{border-top:1px solid rgba(255,255,255,.14)}'+
-   '#ovl .ovn{flex:1;min-width:0;font-size:5vw;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+   '#ovl .ovn{flex:1;min-width:0;font-size:4.7vw;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
    '#ovl .ovr.me .ovn:before{content:"";display:inline-block;width:1.6vw;height:1.6vw;border-radius:50%;background:#f5b335;margin-right:1.6vw;vertical-align:middle}'+
    '#ovl .ovr.w .ovn{color:#ffd57a}'+
    '#ovl .ovs{min-width:6vw;text-align:center;font-size:4.2vw;font-weight:800;background:rgba(255,255,255,.14);border-radius:1.2vw;padding:.4vw 1vw}'+
    '#ovl .ovp{min-width:11vw;text-align:right;font-size:8.4vw;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}'+
+   '#ovl .ovc{width:9.5vw;text-align:center;font-size:4.8vw;font-weight:700;font-variant-numeric:tabular-nums;opacity:.72;line-height:1}'+
+   '#ovl .ovc.won{color:#ffd57a;opacity:1}#ovl .ovc.fut{opacity:.35}'+
+   '#ovl .ovc.cur{width:12.5vw;font-size:7.8vw;font-weight:900;opacity:1;background:rgba(255,255,255,.12);border-radius:1.4vw;padding:.6vw 0}'+
    '#ovl .ovf{padding:1.2vw 2.6vw;font-size:3.6vw;font-weight:600;background:rgba(255,255,255,.06)}'+
    '#ovl .ovto{background:#c97a00;padding:1vw 2.6vw;font-size:3.6vw;font-weight:800;text-transform:uppercase}#ovl .ovto.med{background:#b42318}'+
    '#ovl .ovsp{display:flex;align-items:center;justify-content:flex-end;gap:1.6vw;padding:1vw 2.6vw;font-size:2.8vw;opacity:.9}'+
@@ -244,14 +247,17 @@ function ovHTML(){if(!S.cfg)return'';const mi=ovPick();const o=window.OV;
   const fin=mi.st==='final',live=mi.st==='live';
   const stat=fin?'Final':live?`<span class="ovlive">Set ${cur+1}</span>`:'Next · ~'+fmt(estimates()[mi.id]);
   const row=sd=>{const id=sd==='A'?mi.a:mi.b,lab=sd==='A'?mi.aL:mi.bL;const k=sd==='A'?0:1;
-    const won=sd==='A'?t.A:t.B;const pts=fin?'':live?(sets[cur][k]||0):'–';
-    return`<div class="ovr${o.team&&id===o.team?' me':''}${fin&&t.winner===sd?' w':''}"><span class="ovn">${esc(ovLast(id,lab))}</span><span class="ovs">${live||fin?won:'–'}</span>${fin?'':`<span class="ovp">${pts}</span>`}</div>`};
+    const cells=[0,1,2].map(i=>{const s=sets[i]||[0,0];const w=setWinner(s,i);
+      if(m.forfeit||mi.st==='up'||(fin?i>=t.A+t.B:i>cur))return`<span class="ovc fut">–</span>`;
+      if(live&&i===cur)return`<span class="ovc cur">${s[k]||0}</span>`;
+      return`<span class="ovc${w===sd?' won':''}">${s[k]}</span>`}).join('');
+    return`<div class="ovr${o.team&&id===o.team?' me':''}${fin&&t.winner===sd?' w':''}"><span class="ovn">${esc(ovLast(id,lab))}</span>${cells}</div>`};
   let h=`<div class="ov"><div class="ovh"><span class="ovb">p1440 LIVE</span><span>Court ${mi.court}</span><span class="sp"></span><span>${stat}</span></div>`;
   const run=(m.timeouts||[]).find(x=>!x.end);const md=typeof openMed==='function'?openMed(m):null;
   if(live&&md)h+=`<div class="ovto med">Medical timeout · ${esc(ovLast(md.team==='A'?mi.a:mi.b,md.team==='A'?mi.aL:mi.bL))}</div>`;
   else if(live&&run)h+=`<div class="ovto">Timeout · ${esc(ovLast(run.team==='A'?mi.a:mi.b,run.team==='A'?mi.aL:mi.bL))}</div>`;
   h+=row('A')+row('B');
-  if(fin){const n=t.A+t.B;h+=`<div class="ovf">${m.forfeit?'Forfeit':m.retired?'Retired (injury)':sets.slice(0,n).map(s=>s[0]+'–'+s[1]).join(' · ')}</div>`}
+  if(fin&&(m.forfeit||m.retired))h+=`<div class="ovf">${m.forfeit?'Forfeit':'Retired (injury)'}</div>`;
   return h+spH+'</div>'}
 function drawOv(){if(!window.OV)return;const el=document.getElementById('ovl');if(!el)return;const h=ovHTML();if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{drawOv()}catch(e){}return r}})(render);
