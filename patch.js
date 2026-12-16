@@ -189,3 +189,78 @@ function matchLabels(){const app=document.getElementById('app');if(!app)return;
   app.querySelectorAll('.mrow .h').forEach(h=>{if(h.dataset.ml)return;h.dataset.ml=1;const s=h.children;if(!s.length)return;const m=/^M(\d+)$/.exec(s[0].textContent.trim());
     if(m)s[0].textContent='Match '+m[1]+' (M'+m[1]+')';if(s[1]&&/^\d+\s*v\s*\d+$/i.test(s[1].textContent.trim()))s[1].remove()})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{matchLabels()}catch(e){}return r}})(render);
+// Dec 16: score overlay for parents' live streams.
+//  ?overlay=<teamId>  follows one team: live match, else a just-finished final (10 min), else their next match.
+//  ?court=<n>         follows one court: live match, else the next one up, else the last final.
+//  Clear background so it sits on top of the video (PRISM Live Studio: Widget > Web > paste link > Lock layer).
+//  Team page gets a "Score on your live video" card with Copy link and Preview.
+(function(){
+  const q=new URLSearchParams(location.search);const OVT=q.get('overlay'),OVC=q.get('court');
+  window.OV=OVT||OVC?{team:OVT||null,court:OVC?+OVC:null}:null;
+  const st=document.createElement('style');
+  st.textContent=
+   '.ovcard .ovurl{font-size:12px;word-break:break-all;background:#f4f9fa;border:1px solid #c9dfe5;border-radius:8px;padding:6px 8px;margin:6px 0}'+
+   '.ovcard ol{margin:6px 0 4px 18px;padding:0;font-size:13px;line-height:1.5}'+
+   'body.ovmode>*:not(#ovl){display:none!important}'+
+   'html.ovmode,body.ovmode{background:transparent!important;margin:0;padding:0;overflow:hidden}'+
+   '#ovl{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;width:100vw;box-sizing:border-box;padding:1.5vw}'+
+   '#ovl .ov{background:rgba(10,32,44,.86);color:#fff;border-radius:2.6vw;overflow:hidden;box-shadow:0 .6vw 2vw rgba(0,0,0,.35)}'+
+   '#ovl .ovh{display:flex;align-items:center;gap:2vw;padding:1.4vw 2.6vw;background:rgba(255,255,255,.08);font-size:3.4vw;font-weight:700;letter-spacing:.2vw;text-transform:uppercase}#ovl .ovh .ovb{text-transform:none}'+
+   '#ovl .ovb{background:#f5b335;color:#0a202c;border-radius:1.2vw;padding:.3vw 1.6vw;font-weight:900;letter-spacing:.3vw}'+
+   '#ovl .ovh .sp{flex:1}#ovl .ovlive{color:#ff6b6b}#ovl .ovlive:before{content:"● "}'+
+   '#ovl .ovr{display:flex;align-items:center;padding:1.2vw 2.6vw;gap:2vw}#ovl .ovr+.ovr{border-top:1px solid rgba(255,255,255,.14)}'+
+   '#ovl .ovn{flex:1;min-width:0;font-size:5vw;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+   '#ovl .ovr.me .ovn:before{content:"";display:inline-block;width:1.6vw;height:1.6vw;border-radius:50%;background:#f5b335;margin-right:1.6vw;vertical-align:middle}'+
+   '#ovl .ovr.w .ovn{color:#ffd57a}'+
+   '#ovl .ovs{min-width:6vw;text-align:center;font-size:4.2vw;font-weight:800;background:rgba(255,255,255,.14);border-radius:1.2vw;padding:.4vw 1vw}'+
+   '#ovl .ovp{min-width:11vw;text-align:right;font-size:8.4vw;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}'+
+   '#ovl .ovf{padding:1.2vw 2.6vw;font-size:3.6vw;font-weight:600;background:rgba(255,255,255,.06)}'+
+   '#ovl .ovto{background:#c97a00;padding:1vw 2.6vw;font-size:3.6vw;font-weight:800;text-transform:uppercase}#ovl .ovto.med{background:#b42318}'+
+   '#ovl .ovsp{display:flex;align-items:center;justify-content:flex-end;gap:1.6vw;padding:1vw 2.6vw;font-size:2.8vw;opacity:.9}'+
+   '#ovl .ovsp img{height:4.6vw;max-width:26vw;object-fit:contain;background:#fff;border-radius:1vw;padding:.4vw 1.2vw}'+
+   '#ovl .ovsp .wm{font-weight:800;font-size:3.4vw}';
+  document.head.appendChild(st);
+  if(window.OV){document.documentElement.classList.add('ovmode');document.body.classList.add('ovmode');
+    const d=document.createElement('div');d.id='ovl';document.body.appendChild(d);
+    try{track('view','overlay')}catch(e){}
+    // safety net: refresh scores every 20s even if the live connection drops inside the streaming app
+    let ovsb=null;setInterval(async()=>{try{if(!window.supabase||typeof SUPABASE_URL==='undefined'||!/^https:/.test(SUPABASE_URL))return;
+      ovsb=ovsb||supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}});
+      const r=await ovsb.from('matches').select('id,data');if(r.error||!r.data)return;const mm={};r.data.forEach(x=>mm[x.id]=x.data);S.matches=mm;bump();render()}catch(e){}},20000);
+    setInterval(()=>{try{drawOv()}catch(e){}},10000)}
+})();
+function ovLast(id,lab){if(!id)return lab||'TBD';return pnames(id).map(n=>{const p=n.trim().split(/\s+/);return p[p.length-1]}).join(' / ')}
+function ovPick(){const AM=allMatches();const E=estimates();const o=window.OV;
+  let L=o.team?AM.filter(mi=>mi.a===o.team||mi.b===o.team):AM.filter(mi=>mi.court===o.court);
+  const live=L.filter(mi=>mi.st==='live')[0];if(live)return live;
+  const fin=L.filter(mi=>mi.st==='final'&&mi.m&&mi.m.finishedAt).sort((a,b)=>b.m.finishedAt-a.m.finishedAt)[0];
+  const up=L.filter(mi=>mi.st==='up').sort((a,b)=>(E[a.id]||0)-(E[b.id]||0)||a.seq-b.seq)[0];
+  if(fin&&(!up||now()-fin.m.finishedAt<10*60000))return fin;return up||fin||null}
+function ovHTML(){if(!S.cfg)return'';const mi=ovPick();const o=window.OV;
+  const L=spons().filter(x=>x.img||x.name);const sp=L.length?L[Math.floor(now()/10000)%L.length]:null;
+  const spH=sp?`<div class="ovsp"><span>Presented by</span>${sp.img?`<img src="${esc(sp.img)}" alt="${esc(sp.name||'')}" onerror="spErr(this)">`:`<span class="wm">${esc(sp.name)}</span>`}</div>`:'';
+  if(!mi)return`<div class="ov"><div class="ovh"><span class="ovb">p1440 LIVE</span><span class="sp"></span><span>${o.team?esc(ovLast(o.team)):'Court '+o.court}</span></div><div class="ovf">No match scheduled yet</div>${spH}</div>`;
+  const m=mi.m||blankMatch();const t=tally(m);const sets=m.sets||[[0,0],[0,0],[0,0]];const cur=Math.min(t.cur,2);
+  const fin=mi.st==='final',live=mi.st==='live';
+  const stat=fin?'Final':live?`<span class="ovlive">Set ${cur+1}</span>`:'Next · ~'+fmt(estimates()[mi.id]);
+  const row=sd=>{const id=sd==='A'?mi.a:mi.b,lab=sd==='A'?mi.aL:mi.bL;const k=sd==='A'?0:1;
+    const won=sd==='A'?t.A:t.B;const pts=fin?'':live?(sets[cur][k]||0):'–';
+    return`<div class="ovr${o.team&&id===o.team?' me':''}${fin&&t.winner===sd?' w':''}"><span class="ovn">${esc(ovLast(id,lab))}</span><span class="ovs">${live||fin?won:'–'}</span>${fin?'':`<span class="ovp">${pts}</span>`}</div>`};
+  let h=`<div class="ov"><div class="ovh"><span class="ovb">p1440 LIVE</span><span>Court ${mi.court}</span><span class="sp"></span><span>${stat}</span></div>`;
+  const run=(m.timeouts||[]).find(x=>!x.end);const md=typeof openMed==='function'?openMed(m):null;
+  if(live&&md)h+=`<div class="ovto med">Medical timeout · ${esc(ovLast(md.team==='A'?mi.a:mi.b,md.team==='A'?mi.aL:mi.bL))}</div>`;
+  else if(live&&run)h+=`<div class="ovto">Timeout · ${esc(ovLast(run.team==='A'?mi.a:mi.b,run.team==='A'?mi.aL:mi.bL))}</div>`;
+  h+=row('A')+row('B');
+  if(fin){const n=t.A+t.B;h+=`<div class="ovf">${m.forfeit?'Forfeit':m.retired?'Retired (injury)':sets.slice(0,n).map(s=>s[0]+'–'+s[1]).join(' · ')}</div>`}
+  return h+spH+'</div>'}
+function drawOv(){if(!window.OV)return;const el=document.getElementById('ovl');if(!el)return;const h=ovHTML();if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{drawOv()}catch(e){}return r}})(render);
+function ovURL(id){return location.origin+location.pathname+'?overlay='+encodeURIComponent(id)}
+A.ovcopy=d=>{const u=ovURL(d.id);const done=()=>{toast('Overlay link copied');try{track('click','Overlay link copied')}catch(e){}};
+  try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(u).then(done,()=>window.prompt('Copy this link',u));return}}catch(e){}window.prompt('Copy this link',u)};
+window.vTeam=(function(orig){return function(){let h=orig.apply(this,arguments);const id=S.team;if(!(C().teams||[]).some(t=>t.id===id)||window.OV)return h;
+  const card=`<div class="card ovcard"><h2>🎬 Score on your live video</h2><div class="legend" style="margin:-4px 0 6px">Show this team’s live score on top of your stream. It follows them to every court and updates by itself.</div>
+    <div class="ovurl">${esc(ovURL(id))}</div><div class="btns"><button class="btn pri" data-act="ovcopy" data-id="${esc(id)}">Copy overlay link</button><a class="btn" href="${esc(ovURL(id))}" target="_blank" rel="noopener">Preview</a></div>
+    <ol><li>Get the free <b>PRISM Live Studio</b> app.</li><li>Swipe right, tap <b>Widget</b>, then <b>Web</b>.</li><li>Paste the link, turn on <b>Lock layer</b>, and drag the score where you want it.</li><li>Go live to YouTube, Facebook or Twitch.</li></ol>
+    <div class="legend">Going live inside the Instagram or TikTok app can’t show the score. Stream from PRISM instead.</div></div>`;
+  const i=h.indexOf('<div class="card"><h2>Schedule</h2>');return i<0?h+card:h.slice(0,i)+card+h.slice(i)}})(vTeam);
