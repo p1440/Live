@@ -21,3 +21,13 @@ function vScorePublic(mi){const m=mi.m||blankMatch();const t=tally(m);const fina
   const TO=(m.timeouts||[]).slice().sort((a,b)=>a.start-b.start);
   if(TO.length)h+=`<div class="card"><h2>Timeouts</h2>${TO.map(x=>`<div class="kv"><span>Set ${x.set+1} · ${esc(tname(x.team==='A'?mi.a:mi.b))}</span><span class="sm mut">${fmt(x.start)}${x.end?'':' · now'}</span></div>`).join('')}</div>`;
   return h}
+// Dec 15: Set Times log shows durations as 53m 23s.
+function durMS(ms){const s=Math.max(0,Math.round(ms/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+'h ':'')+m+'m '+String(x).padStart(2,'0')+'s'}
+function vStats(){const rows=[];allMatches().forEach(mi=>{const m=mi.m;if(!m||!m.finishedAt||m.forfeit||!m.startedAt)return;const se=m.setEnd||[];const d=[];let pv=m.startedAt;
+    for(let i=0;i<3;i++){if(!se[i])break;d.push(se[i]-pv);pv=se[i]}const t=tally(m);rows.push({mi,d,total:m.finishedAt-m.startedAt,three:t.A+t.B===3,div:mi.p.div||''})});
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;const f=v=>v==null?'–':durMS(v);
+  let h=`<div class="card"><h2>Average set times</h2><div class="legend" style="margin:-4px 0 8px">From the first point to the moment each set’s winning score is entered. Projected: ${C().slotMin??55} min per match slot.</div><div style="overflow-x:auto"><table class="wt stt"><tr><th>Division</th><th>Matches</th><th>Set 1</th><th>Set 2</th><th>Set 3</th><th>2-set match</th><th>3-set match</th></tr>`;
+  [['All',rows],...divs().map(d=>[d||'All teams',rows.filter(r=>r.div===d)])].forEach(([n,R])=>{h+=`<tr><td class="b">${esc(n)}</td><td>${R.length}</td>${[0,1,2].map(i=>`<td>${f(avg(R.filter(r=>r.d[i]!=null).map(r=>r.d[i])))}</td>`).join('')}<td>${f(avg(R.filter(r=>!r.three).map(r=>r.total)))}</td><td>${f(avg(R.filter(r=>r.three).map(r=>r.total)))}</td></tr>`});
+  h+='</table></div></div><div class="card"><h2>Match log</h2>';
+  h+=rows.length?rows.sort((a,b)=>b.mi.m.finishedAt-a.mi.m.finishedAt).map(r=>`<div class="kv"><span><b>Ct ${r.mi.court}</b> · ${esc(r.mi.p.name)} M${r.mi.n}</span><span>${r.d.map((x,i)=>'S'+(i+1)+' '+durMS(x)).join(' · ')} · total <b>${durMS(r.total)}</b></span></div>`).join(''):'<div class="mut sm">No finished matches yet.</div>';
+  return h+'</div>'}
