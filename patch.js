@@ -31,3 +31,8 @@ function vStats(){const rows=[];allMatches().forEach(mi=>{const m=mi.m;if(!m||!m
   h+='</table></div></div><div class="card"><h2>Match log</h2>';
   h+=rows.length?rows.sort((a,b)=>b.mi.m.finishedAt-a.mi.m.finishedAt).map(r=>`<div class="kv"><span><b>Ct ${r.mi.court}</b> · ${esc(r.mi.p.name)} M${r.mi.n}</span><span>${r.d.map((x,i)=>'S'+(i+1)+' '+durMS(x)).join(' · ')} · total <b>${durMS(r.total)}</b></span></div>`).join(''):'<div class="mut sm">No finished matches yet.</div>';
   return h+'</div>'}
+// Dec 15: scorer match screen - one player per line in the team boxes.
+function pLines(id,label){const fs=n=>n.length>20?' style="font-size:12.5px"':n.length>16?' style="font-size:13.5px"':'';return id?pnames(id).map(n=>`<span class="pn"${fs(n)}>${esc(n)}</span>`).join(''):`<span class="pn">${esc(label||'')}</span>`}
+(function(){var st=document.createElement('style');st.textContent='.tp .pn{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tp .nm .callb,.tp .nm .tbadge{margin-top:3px}';document.head.appendChild(st)})();
+window.vScore=(function(orig){return function(){let h=orig.apply(this,arguments);if(!canScore())return h;const mi=findMatch(S.sel);if(!mi)return h;
+  ['a','b'].forEach(k=>{const id=k==='a'?mi.a:mi.b,lab=k==='a'?mi.aL:mi.bL;h=h.split('<div class="tp '+k+'"><div class="nm">'+esc(lab)).join('<div class="tp '+k+'"><div class="nm">'+pLines(id,lab))});return h}})(vScore);
