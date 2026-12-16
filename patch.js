@@ -50,3 +50,10 @@ function fixNames(){const app=document.getElementById('app');if(!app)return;cons
     while((m=re.exec(s))){if(m.index>last)frag.appendChild(document.createTextNode(s.slice(last,m.index)));m[0].split(' / ').forEach((n,i)=>{if(i)frag.appendChild(document.createTextNode(' / '));const sp=document.createElement('span');sp.className='pni';sp.textContent=n;frag.appendChild(sp)});last=m.index+m[0].length}
     if(last<s.length)frag.appendChild(document.createTextNode(s.slice(last)));t.parentNode.replaceChild(frag,t)})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{fixNames()}catch(e){}return r}})(render);
+// Dec 15: pool standings in their own box, set apart from the match cards.
+(function(){var st=document.createElement('style');st.textContent='.stbox{border:1.5px solid #c9dfe5;background:#f4f9fa;border-radius:12px;padding:6px 10px 2px;margin:6px 0 14px}.stbox table.st tr:last-child td{border-bottom:none}.stbox .stlab{font-size:11px;font-weight:700;letter-spacing:.8px;color:#5b7a85;margin:4px 2px 0}';document.head.appendChild(st)})();
+function boxStandings(){const app=document.getElementById('app');if(!app)return;
+  app.querySelectorAll('table.st:not(.pubtab)').forEach(tb=>{if(tb.closest('.stbox'))return;const hd=tb.querySelector('tr');if(!hd||!/Pt ratio/i.test(hd.textContent))return;
+    const box=document.createElement('div');box.className='stbox';box.innerHTML='<div class="stlab">STANDINGS</div>';const nx=tb.nextElementSibling;tb.parentNode.insertBefore(box,tb);box.appendChild(tb);
+    if(nx&&nx.querySelector&&nx.querySelector('[data-act="tntog"]'))box.appendChild(nx)})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{boxStandings()}catch(e){}return r}})(render);
