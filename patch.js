@@ -321,3 +321,5 @@ window.saveCfg=(function(orig){return function(c){const before=S.cfg?clone(S.cfg
 A.clear=(function(orig){return async function(){const before=clone(S.matches||{});await orig.apply(this,arguments);if(Object.keys(S.matches||{}).length||!Object.keys(before).length)return;
   showUndo('All scores cleared',()=>{if(Object.keys(S.matches||{}).length){toast('Can’t undo — new scores were entered since');return}
     S.matches=before;bump();render();Object.entries(before).forEach(([id,m])=>queueWrite('m:'+id,()=>store.saveMatch(id,m)));toast('Scores restored')},60000)}})(A.clear);
+// Dec 16: more updates live in patch2.js (kept separate so each file stays small).
+(function(){if(location.protocol.indexOf('http')!==0)return;var s=document.createElement('script');s.src='patch2.js?v='+Date.now();s.onload=function(){try{bump();renderNav();render()}catch(e){}};document.body.appendChild(s)})();
