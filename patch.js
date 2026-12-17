@@ -293,3 +293,31 @@ function recheckCourtPills(){document.querySelectorAll('.pill.ctbig').forEach(pl
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{bigCourtPills();setTimeout(()=>{try{recheckCourtPills()}catch(e){}},700);setTimeout(()=>{try{recheckCourtPills()}catch(e){}},2500)}catch(e){}return r}})(render);
 // Dec 16: pool sponsor logos are images only (no link), so a tap on a pool card never opens a sponsor site by accident.
 window.sponsFor=(function(orig){return function(p){const h=orig(p);return typeof h==='string'?h.replace(/<a\b[^>]*>/g,'<span>').replace(/<\/a>/g,'</span>'):h}})(sponsFor);
+// Dec 16: Undo for every change except plain point taps (those already have − / +).
+//  Match changes (forfeit, final, start, reset, timeouts, medical, late, retirement, work team, opponent, court/time),
+//  setup changes (admin config, withdraw, delete pool, demo) and "Clear all scores" show an Undo bar.
+//  Undo only runs if nobody changed that match / the setup since; otherwise it says so.
+(function(){var st=document.createElement('style');st.textContent='.undobar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;padding:9px 10px 9px 16px;border-radius:12px;font-size:14px;z-index:31;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}.undobar b{font-weight:700;white-space:nowrap}.undobar button{border:0;background:#f5b335;color:#0a202c;font-weight:800;font-size:14px;border-radius:9px;padding:7px 14px}body.hasundo .toast{bottom:76px}';document.head.appendChild(st)})();
+let UNDO=null;
+// key-order-proof compare (the database can hand JSON back with keys reordered)
+function canon(x){return JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,kk)=>(o[kk]=v[kk],o),{}):v)}
+function showUndo(label,fn,ms){hideUndo();const d=document.createElement('div');d.className='undobar';d.innerHTML=`<span><b>${esc(label)}</b></span><button type="button">Undo</button>`;
+  const tok={};UNDO=tok;d.querySelector('button').addEventListener('click',e=>{e.stopPropagation();hideUndo();try{fn()}catch(x){toast('Couldn’t undo — '+(x.message||'try again'))}});
+  document.body.appendChild(d);document.body.classList.add('hasundo');setTimeout(()=>{if(UNDO===tok)hideUndo()},ms||15000)}
+function hideUndo(){UNDO=null;document.querySelectorAll('.undobar').forEach(x=>x.remove());document.body.classList.remove('hasundo')}
+let undoing=false;
+function undoLabel(o,m){const ch=editWhat(o,m).filter(([k])=>!k.startsWith('set'));if(ch.length)return ch[0][1];
+  const ss=x=>JSON.stringify(x||null);if(ss(o.retired)!==ss(m.retired))return m.retired?'Injury retirement recorded':'Retirement undone';
+  if(ss(o.late)!==ss(m.late))return'Late flag changed';if(ss(o.forfeit)!==ss(m.forfeit))return'Forfeit changed';if((o.timeouts||[]).some((x,i)=>!x.end&&m.timeouts&&m.timeouts[i]&&m.timeouts[i].end))return'Timeout ended';
+  const only=['sets','by','updatedAt','log','setEnd','techs'];const keys=new Set([...Object.keys(o),...Object.keys(m)]);for(const k of keys)if(!only.includes(k)&&ss(o[k])!==ss(m[k]))return'Change saved';return null}
+window.editMatch=(function(orig){return function(id,fn){const before=S.matches[id]?clone(S.matches[id]):null;const r=orig.apply(this,arguments);
+  if(undoing||String(id).startsWith('ti-'))return r;const after=S.matches[id];if(!after||canon(after)===canon(before))return r;
+  const lab=undoLabel(before||blankMatch(),after);if(!lab)return r;const snap=canon(after);const mi=findMatch(id);
+  showUndo((mi?'Ct '+mi.court+' · ':'')+lab,()=>{if(canon(S.matches[id])!==snap){toast('Can’t undo — this match changed since');return}
+    undoing=true;try{orig(id,m=>{const lg=clone(after.log||[]);Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,clone(before||blankMatch()));m.log=lg})}finally{undoing=false}toast('Undone')});return r}})(editMatch);
+window.saveCfg=(function(orig){return function(c){const before=S.cfg?clone(S.cfg):null;const r=orig.apply(this,arguments);if(undoing||!before)return r;
+  const after=canon(S.cfg);if(after===canon(before))return r;
+  showUndo('Setup changed',()=>{if(canon(S.cfg)!==after){toast('Can’t undo — setup changed since');return}undoing=true;try{orig(before)}finally{undoing=false}toast('Undone')});return r}})(saveCfg);
+A.clear=(function(orig){return async function(){const before=clone(S.matches||{});await orig.apply(this,arguments);if(Object.keys(S.matches||{}).length||!Object.keys(before).length)return;
+  showUndo('All scores cleared',()=>{if(Object.keys(S.matches||{}).length){toast('Can’t undo — new scores were entered since');return}
+    S.matches=before;bump();render();Object.entries(before).forEach(([id,m])=>queueWrite('m:'+id,()=>store.saveMatch(id,m)));toast('Scores restored')},60000)}})(A.clear);
