@@ -277,3 +277,17 @@ window.vHome=(function(orig){return function(){const h=orig.apply(this,arguments
 function fitEvTitle(){document.querySelectorAll('.evh h1').forEach(el=>{const w=el.parentElement.clientWidth;if(!w)return;el.style.fontSize='100px';const sw=el.scrollWidth;if(!sw)return;const fs=Math.min(64,Math.floor(100*w/sw*0.98));el.style.fontSize=fs+'px';const sub=el.parentElement.querySelector('.evsub');if(sub)sub.style.fontSize=Math.max(12.5,Math.min(20,Math.round(fs*0.36*2)/2))+'px'})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{fitEvTitle()}catch(e){}return r}})(render);
 window.addEventListener('resize',()=>{try{fitEvTitle()}catch(e){}});
+// Dec 16: pool page court pill - bigger court number on one line ("COURT 7"), sized to the header row so nothing else moves.
+(function(){var st=document.createElement('style');st.textContent='.pill.ctbig{display:inline-flex;align-items:baseline;gap:5px;padding:3px 11px;border-radius:99px;line-height:1;flex:none}.pill.ctbig .cpl{font-size:11px;letter-spacing:.6px;font-weight:800}.pill.ctbig .cpn{font-weight:900;letter-spacing:-.2px;text-transform:none}';document.head.appendChild(st)})();
+function rowOverlap(row){const els=[];[...row.children].forEach(c=>{if(c.children.length&&!c.classList.contains('pill'))[...c.children].forEach(x=>els.push(x));else els.push(c)});
+  const R=els.map(e=>{const r=document.createRange();r.selectNodeContents(e);const b=r.getBoundingClientRect();return b.width?b:e.getBoundingClientRect()});
+  for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)return true}return false}
+function bigCourtPills(){const app=document.getElementById('app');if(!app)return;
+  app.querySelectorAll('.card > .row > span.pill').forEach(pl=>{if(pl.dataset.cb)return;const m=/^(Courts?)\s+(.+)$/i.exec(pl.textContent.trim());if(!m)return;pl.dataset.cb=1;
+    const row=pl.parentElement;const before=row.offsetHeight;if(!before||rowOverlap(row))return;const sib=[...row.children].filter(c=>c!==pl).map(c=>[c,c.offsetHeight,c.scrollWidth-c.clientWidth]);
+    pl.classList.add('ctbig');pl.innerHTML=`<span class="cpl">${esc(m[1].toUpperCase())}</span><span class="cpn">${esc(m[2])}</span>`;const n=pl.querySelector('.cpn');
+    for(let fs=22;fs>=9;fs-=1){n.style.fontSize=fs+'px';pl.querySelector('.cpl').style.fontSize=Math.min(11,fs)+'px';if(fs===9){pl.classList.remove('ctbig');pl.textContent=m[0];break}if(row.offsetHeight<=before&&sib.every(([c,h])=>c.offsetHeight<=h&&c.scrollWidth<=c.clientWidth+1)&&!rowOverlap(row))break}})}
+// logos can load (or fall back to text) after the first layout: shrink or undo any court pill that now crowds its row
+function recheckCourtPills(){document.querySelectorAll('.pill.ctbig').forEach(pl=>{const row=pl.parentElement;const n=pl.querySelector('.cpn');let fs=parseFloat(n.style.fontSize)||14;
+  while(rowOverlap(row)&&fs>11){fs-=1;n.style.fontSize=fs+'px'}if(rowOverlap(row)){pl.classList.remove('ctbig');pl.textContent=pl.querySelector('.cpl').textContent.replace(/^./,c=>c)+' '+n.textContent;pl.textContent=pl.textContent.charAt(0)+pl.textContent.slice(1).toLowerCase()}})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{bigCourtPills();setTimeout(()=>{try{recheckCourtPills()}catch(e){}},700);setTimeout(()=>{try{recheckCourtPills()}catch(e){}},2500)}catch(e){}return r}})(render);
