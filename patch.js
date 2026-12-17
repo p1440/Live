@@ -270,3 +270,10 @@ window.vTeam=(function(orig){return function(){let h=orig.apply(this,arguments);
     <ol><li>Get the free <b>PRISM Live Studio</b> app.</li><li>Swipe right, tap <b>Widget</b>, then <b>Web</b>.</li><li>Paste the link, turn on <b>Lock layer</b>, and drag the score where you want it.</li><li>Go live to YouTube, Facebook or Twitch.</li></ol>
     <div class="legend">Going live inside the Instagram or TikTok app can’t show the score. Stream from PRISM instead.</div></div>`;
   const i=h.indexOf('<div class="card"><h2>Schedule</h2>');return i<0?h+card:h.slice(0,i)+card+h.slice(i)}})(vTeam);
+// Dec 16: landing page title - one line, sized to fill the width, with location and dates underneath.
+(function(){var st=document.createElement('style');st.textContent='.evh{margin:10px 2px 14px}.evh h1{margin:0;white-space:nowrap;font-weight:900;color:var(--deep);letter-spacing:-.03em;line-height:1.05;font-size:28px}.evh .evsub{font-size:15px;font-weight:400;color:#5b6b73;margin-top:5px;letter-spacing:.1px}';document.head.appendChild(st)})();
+function evTitle(){return`<div class="evh"><h1>Futures Tour 3X: Winter Championships</h1><div class="evsub">Tavares, FL – December 29–30, 2026</div></div>`}
+window.vHome=(function(orig){return function(){const h=orig.apply(this,arguments);if(S.div!=null&&divs().includes(S.div))return h;return evTitle()+h}})(vHome);
+function fitEvTitle(){document.querySelectorAll('.evh h1').forEach(el=>{const w=el.parentElement.clientWidth;if(!w)return;el.style.fontSize='100px';const sw=el.scrollWidth;if(!sw)return;const fs=Math.min(64,Math.floor(100*w/sw*0.98));el.style.fontSize=fs+'px';const sub=el.parentElement.querySelector('.evsub');if(sub)sub.style.fontSize=Math.max(12.5,Math.min(20,Math.round(fs*0.36*2)/2))+'px'})}
+window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{fitEvTitle()}catch(e){}return r}})(render);
+window.addEventListener('resize',()=>{try{fitEvTitle()}catch(e){}});
