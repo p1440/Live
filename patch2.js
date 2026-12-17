@@ -5,7 +5,7 @@
 //  - If two scorers enter points at once, both sets of points are combined.
 //  - Viewers fetch only what changed every few seconds instead of getting every point pushed to them.
 //  Switch: ?v2=1 turns it on for this phone, ?v2=0 turns it off. V2_DEFAULT turns it on for everyone.
-const V2_DEFAULT=false;
+const V2_DEFAULT=true;
 const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setItem('p1440v2','1');if(/[?&]v2=0\b/.test(location.search))localStorage.setItem('p1440v2','0');const f=localStorage.getItem('p1440v2');return f==='1'||(V2_DEFAULT&&f!=='0')}catch(e){return V2_DEFAULT}})();
 (function(){
   if(!V2||!store||store.kind!=='live'||!window.supabase)return;
