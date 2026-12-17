@@ -291,3 +291,5 @@ function bigCourtPills(){const app=document.getElementById('app');if(!app)return
 function recheckCourtPills(){document.querySelectorAll('.pill.ctbig').forEach(pl=>{const row=pl.parentElement;const n=pl.querySelector('.cpn');let fs=parseFloat(n.style.fontSize)||14;
   while(rowOverlap(row)&&fs>11){fs-=1;n.style.fontSize=fs+'px'}if(rowOverlap(row)){pl.classList.remove('ctbig');pl.textContent=pl.querySelector('.cpl').textContent.replace(/^./,c=>c)+' '+n.textContent;pl.textContent=pl.textContent.charAt(0)+pl.textContent.slice(1).toLowerCase()}})}
 window.render=(function(orig){return function(){const r=orig.apply(this,arguments);try{bigCourtPills();setTimeout(()=>{try{recheckCourtPills()}catch(e){}},700);setTimeout(()=>{try{recheckCourtPills()}catch(e){}},2500)}catch(e){}return r}})(render);
+// Dec 16: pool sponsor logos are images only (no link), so a tap on a pool card never opens a sponsor site by accident.
+window.sponsFor=(function(orig){return function(p){const h=orig(p);return typeof h==='string'?h.replace(/<a\b[^>]*>/g,'<span>').replace(/<\/a>/g,'</span>'):h}})(sponsFor);
