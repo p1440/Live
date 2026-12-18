@@ -3,6 +3,8 @@
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
 //  Admin Awards tab: weather badges per day, nominations (hide any), All-Tournament picks.
+//  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score; each tap adds one.
+//  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
   const SB=window.SB2||(window.supabase&&typeof SUPABASE_URL!=='undefined'&&/^https:/.test(SUPABASE_URL)?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null);
@@ -26,6 +28,11 @@
     ['clutch','🎯','Clutch','court','Won a deciding 3rd set'],
     ['ot','⏱️','Overtime','court','Won a set that went past the target score'],
     ['trucker','🚚','10-4 Good Buddy','court','A set hit 10-4 (for or against)'],
+    ['ace','♠️','Ace','fun','Awarded by the scorekeeper'],
+    ['sky','☁️','Skyball','fun','Awarded by the scorekeeper'],
+    ['block','👹','Monster Block','fun','Awarded by the scorekeeper'],
+    ['nectar','🍑','Nectar','fun','Awarded by the scorekeeper'],
+    ['gator','🐊','Gator','fun','Awarded by the scorekeeper'],
     ['pool','👑','Pool Champ','court','Won your Round 1 pool'],
     ['power','⚡','Power Pool Champ','court','Won your Round 2 power pool'],
     ['final4','🏁','Final Four','court','Reached a playoff semifinal'],
@@ -37,6 +44,7 @@
     ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
     ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
   const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
+  const FUN=['ace','sky','block','nectar','gator'];
   const WX={rain:['🌧️','Rain'],wind:['💨','Wind'],heat:['🥵','Heat'],cold:['🥶','Cold']};
   const tv=id=>{const t=(C().teams||[]).find(x=>x.id===id);const v=t?parseFloat(t.tv):NaN;return isFinite(v)?v:null};
   const short=id=>(tname(id)||'').split(' / ').map(n=>n.trim().split(/\s+/).pop()).join(' / ');
@@ -54,6 +62,8 @@
     AM.forEach(mi=>{if(!mi.a||!mi.b)return;
       // 10-4 good buddy: flagged while scoring
       if(mi.m&&mi.m.t104){[mi.a,mi.b].forEach(id=>add(id,'trucker',`${where(mi)} · set ${(mi.m.t104.set||0)+1} hit 10-4`))}
+      // scorekeeper badges, counted across the event
+      if(mi.m&&mi.m.fun)Object.entries(mi.m.fun).forEach(([tid,f])=>{if(tid!==mi.a&&tid!==mi.b)return;FUN.forEach(k=>{const n=+((f||{})[k]||0);if(n>0){add(tid,k,`${n>1?'×'+n+' · ':''}vs ${short(tid===mi.a?mi.b:mi.a)} · ${where(mi)}`);const e=B[tid].earned[k];e.cnt=(e.cnt||0)+n}})});
       if(!real(mi))return;const t=tally(mi.m);if(!t.winner)return;const W=t.winner==='A'?mi.a:mi.b,L=t.winner==='A'?mi.b:mi.a,ws=t.winner;
       const sets=mi.m.sets||[];const vs='vs '+short(L)+' · '+score(mi,ws)+' · '+where(mi);
       const tw=tv(W),tl=tv(L);if(tw!=null&&tl!=null&&tl>tw){add(W,'giant',`Beat TV ${tl.toFixed(2)} (you’re ${tw.toFixed(2)}) ${vs}`);
@@ -103,6 +113,8 @@
    '.bdg{border:0;background:none;padding:0;cursor:pointer;color:var(--ink)}.bdg .md{width:54px;height:54px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;border:2.5px solid;position:relative}'+
    '.bdg .nm{font-size:11.5px;font-weight:700;margin-top:4px;line-height:1.15}.bdg .ct{position:absolute;right:-4px;top:-4px;background:var(--deep);color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}'+
    '.bdg.court .md{background:#e1f5ee;border-color:#0f6e56}.bdg.big .md{background:#fff3d6;border-color:#c98a12}.bdg.char .md{background:#eeedfe;border-color:#534ab7}.bdg.wx .md{background:#e6f1fb;border-color:#185fa5}'+
+   '.bdg.fun .md{background:#faece7;border-color:#d85a30}'+
+   '.funrow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
    '.bdg.on .md{outline:3px solid var(--teal);outline-offset:2px}.bdet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.bdet ul{margin:4px 0 0 16px;padding:0}'+
    '.nomban{border:2px solid #7f77dd;background:#f4f3ff;border-radius:14px;padding:10px 12px;margin:0 0 12px}.nomban b{color:#3c3489}'+
@@ -115,7 +127,7 @@
   function badgesCard(id){const B=allBadges()[id]||{earned:{},pend:{}};const E=B.earned,PD=B.pend;
     const earned=CAT.filter(c=>E[c[0]]),pending=CAT.filter(c=>!E[c[0]]&&PD[c[0]]),locked=CAT.filter(c=>!E[c[0]]&&!PD[c[0]]);
     const podName=e=>e.place===1?'1st Place':e.place===2?'2nd Place':'3rd Place';const podIcon=e=>e.place===1?'🥇':e.place===2?'🥈':'🥉';
-    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(c[0]==='wx'&&e.icons)x.icon=e.icons.slice(0,4);if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;return medal(c[0],'',x)}).join('')+
+    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(c[0]==='wx'&&e.icons)x.icon=e.icons.slice(0,4);if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
       pending.map(c=>medal(c[0],'pend')).join('')+(BG.all?locked.map(c=>medal(c[0],'lock')).join(''):'');
     let det='';const k=BG.sel;if(k&&CATK[k]){const c=CATK[k];const e=E[k];const pt=PD[k];
       det=`<div class="bdet"><b>${c[1]} ${esc(c[2])}</b> <span class="mut">· ${esc(c[4])}</span>${e?`<ul>${e.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:pt?`<div style="margin-top:4px;color:var(--deep);font-weight:700">In reach: ${esc(pt)}</div>`:'<div class="mut" style="margin-top:4px">Not earned yet.</div>'}</div>`}
@@ -137,6 +149,11 @@
 
   // ---------- match screen: staff nominate ----------
   window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b||mi.st==='up')return h;
+    // scorekeeper badge buttons under each team's +1 / − buttons
+    const fun=(mi.m&&mi.m.fun)||{};
+    ['A','B'].forEach(sd=>{const tid=sd==='A'?mi.a:mi.b;const f=fun[tid]||{};
+      const row=`<div class="funrow">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">Ace · Sky · Block · Nectar · Gator</div>`;
+      const re=new RegExp('(<button class="plus" data-act="pt" data-id="'+mi.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" data-side="'+sd+'"[^>]*>\\+1</button></div>)');h=h.replace(re,'$1'+row)});
     return h+`<div class="card"><h2>💜 All-Tournament nomination</h2><div class="legend" style="margin:-4px 0 8px">See great character? Nominate a team or one player. The reason shows on their team page.</div><div class="btns"><button class="btn" data-act="nomopen" data-id="${esc(mi.a)}" data-m="${esc(mi.id)}">${esc(short(mi.a))}</button><button class="btn" data-act="nomopen" data-id="${esc(mi.b)}" data-m="${esc(mi.id)}">${esc(short(mi.b))}</button></div></div>`}})(vScore);
   function nomSheet(){const f=BG.f;const id=f.team;const names=pnames(id);let d=document.getElementById('nomsheet');if(!d){d=document.createElement('div');d.id='nomsheet';document.body.appendChild(d)}
     d.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Nominate for All-Tournament</h3><div class="sm mut">For character: sportsmanship, encouragement, respect. The reason will show on the team page. The Tour Director picks the All-Tournament Team on Day 2.</div>
@@ -173,8 +190,12 @@
   // ---------- 10-4 flag: set while scoring ----------
   window.editMatch=(function(o){return function(id,fn){return o.call(this,id,m=>{const r=fn(m);try{if(!m.t104&&Array.isArray(m.sets)){const i=m.sets.findIndex(s=>s&&((s[0]===10&&s[1]===4)||(s[0]===4&&s[1]===10)));if(i>=0)m.t104={set:i,at:now()}}}catch(e){}return r})}})(editMatch);
 
+  // Undo bar label for scorekeeper badges (patch.js shows Undo for 15 s)
+  if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
+
   // ---------- actions ----------
   Object.assign(A,{
+    fun:d=>{if(!canScore())return;editMatch(d.id,m=>{m.fun=m.fun||{};const f=m.fun[d.t]=m.fun[d.t]||{};f[d.k]=(f[d.k]||0)+1})},
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
     nomopen:d=>{if(!canScore())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
