@@ -2,8 +2,8 @@
 //  Registered parents and p1440 staff only (coaches removed Dec 17). Opens full-screen with its own top bar and a "p1440 Live ↗" link.
 //  Sign in with email + last 4 digits of the phone on file (VBL registration or the phone they gave when asking to join).
 //  Players' own emails can't sign in.
-//  An event picker at the top (Tavares + upcoming events). Per event: 📣 Memos (Tour Director; the Live event's memos also show as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit.
-//  Below: 💬 General board for all parents, not tied to an event (partners, carpools, questions).
+//  Landing: a short welcome, then a dropdown whose first (default) choice is the 💬 General board for all parents (partners, carpools, questions),
+//  followed by the events (Tavares + upcoming). Per event: 📣 Memos (Tour Director; the Live event's memos also show as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit.
 //  Admin: Members tab (approve requests, add/approve someone by hand, decline/block), reports, post memos, hide/pin.
 (function(){
   if(window.OV)return;
@@ -16,8 +16,8 @@
     {id:'az-2x-2027',name:'Futures Tour 2X: Arizona',where:'Arizona Athletic Grounds',when:'January 16–17, 2027'},
     {id:'hermosa-rise-2027',name:'Futures Tour Rise 2X: Hermosa CA',where:'Hermosa Beach, CA',when:'January 23–24, 2027'},
     {id:'spring-2027',name:'Futures Tour 3X: Spring Championships 🏆',where:'Gulf Shores, AL',when:'February 27–28, 2027'}];
-  const evOK=id=>EVENTS().some(e=>e.id===id);
-  const CM=window.CM={ev:evOK(lsg('p1440cev'))?lsg('p1440cev'):EV(),pm:[],tok:lsg('p1440ctok'),me:null,posts:null,memos:[],tab:'memo',topic:'',form:null,f:{},busy:false,adm:null,mq:'',req:false,err:''};
+  const evOK=id=>id==='general'||EVENTS().some(e=>e.id===id);
+  const CM=window.CM={ev:evOK(lsg('p1440cev'))?lsg('p1440cev'):'general',pm:[],tok:lsg('p1440ctok'),me:null,posts:null,memos:[],tab:'memo',topic:'',form:null,f:{},busy:false,adm:null,mq:'',req:false,err:''};
   const SEC={memo:['📣','Memos'],eat:['🍽','Eat'],stay:['🏨','Stay'],visit:['🌴','Visit']};
   const PH={general:'Title (e.g. 16U player looking for a partner for Arizona)',memo:'Headline (e.g. Weather delay: courts reopen 9:30)',eat:'Restaurant name',stay:'Hotel or rental',visit:'Place to visit',coach:'Tip title'};
   const TOPICS=['Skills','Nutrition','Mental','Recovery','Other'];
@@ -48,7 +48,8 @@
    '.cmhome{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;width:100%;text-align:left;color:var(--ink)}.cmhome .i{font-size:28px}.cmhome .t{font-weight:800;font-size:16px}.cmhome .s{font-size:12.5px;color:var(--mut);margin-top:2px}'+
    'body.appmode>header{display:none}.apbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#0e5a73;color:#fff;margin:-14px -14px 12px;padding:12px 14px}.apbar .an{font-weight:900;font-size:19px;letter-spacing:-.3px}.apbar .sp{flex:1}.apbar .al{border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:13px;white-space:nowrap}'+
    '.cmev{width:100%;font-size:16px;font-weight:800;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;margin:2px 0 6px}.cmev:focus{outline:2px solid var(--teal)}'+
-   '.cmgen{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cmgen h2{margin:0 0 2px;font-size:19px;text-transform:none;letter-spacing:-.2px;color:var(--ink)}.cmgen .sub{color:var(--mut);font-size:13px;margin-bottom:10px}'+
+   '.cmwel{font-size:15px;line-height:1.45;color:var(--ink);margin:2px 0 10px}.cmwel b{font-size:20px;display:block;letter-spacing:-.3px;margin-bottom:3px}'+
+   '.cmevl{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}'+
    'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}';
   document.head.appendChild(st);
 
@@ -57,7 +58,7 @@
   async function loadFeed(){if(isAdmin()&&!CM.me){const r=await rpc('comm_admin_feed',{p_code:adminCode(),p_event:CM.ev});if(r.ok)CM.posts=r.posts;return}
     if(!CM.tok)return;const r=await rpc('comm_feed',{p_token:CM.tok,p_event:CM.ev});if(r.ok){CM.posts=r.posts;CM.me=r.me}else if(r.err==='login'){CM.tok=null;CM.me=null;lss('p1440ctok',null)}}
   async function loadMemos(){const r=await rpc('comm_memos',{p_event:EV()});if(Array.isArray(r)){const ch=JSON.stringify(r)!==JSON.stringify(CM.memos);CM.memos=r;if(ch)drawBanner()}}
-  async function loadPM(){if(CM.tok||isAdmin())return;const r=await rpc('comm_memos',{p_event:CM.ev});if(Array.isArray(r))CM.pm=r}
+  async function loadPM(){if(CM.tok||isAdmin()||CM.ev==='general')return;const r=await rpc('comm_memos',{p_event:CM.ev});if(Array.isArray(r))CM.pm=r}
   async function loadAdm(){if(!isAdmin())return;const r=await rpc('comm_admin',{p_code:adminCode()});if(r.ok)CM.adm=r}
   async function refresh(){if(S.view!=='comm')return;await Promise.all([loadFeed(),loadMemos(),loadPM(),CM.tab==='members'?loadAdm():null]);if(S.view==='comm')render()}
   window.commRefresh=refresh;
@@ -130,24 +131,28 @@
     h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
       <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
     return h}
-  function genHTML(){return`<div class="cmgen"><h2>💬 General board</h2><div class="sub">For all p1440 parents, any event: partners, carpools, questions.</div>${boardHTML('general')}</div>`}
-  function vComm(){const adm=isAdmin();const me=CM.me;const E=EVENTS();const ev=E.find(e=>e.id===CM.ev)||E[0]||{id:CM.ev,name:CM.ev};
+  function vComm(){const adm=isAdmin();const me=CM.me;const E=EVENTS();const gen=CM.ev==='general';const ev=gen?null:(E.find(e=>e.id===CM.ev)||E[0]);
     let h=`<div class="apbar"><span class="an">📱 p1440 APP</span><span class="sp"></span><button class="al" data-act="go" data-v="home">p1440 Live ↗</button></div><div class="cmh">
-      <select id="cmev" class="cmev" aria-label="Choose an event">${E.map(e=>`<option value="${esc(e.id)}"${e.id===ev.id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>
-      <div class="sub">${esc([ev.where,ev.when].filter(Boolean).join(' · '))} · for registered parents</div>`;
+      <div class="cmwel"><b>Welcome, p1440 parents</b>Select your event for Tour Director memos and where to eat, stay &amp; visit — or stay on the General board to connect with other parents.</div>
+      <label class="cmevl" for="cmev">Your event</label>
+      <select id="cmev" class="cmev"><option value="general"${gen?' selected':''}>💬 General board · all parents</option>${E.map(e=>`<option value="${esc(e.id)}"${ev&&e.id===ev.id?' selected':''}>${esc(e.name)}</option>`).join('')}</select>
+      <div class="sub">${gen?'Partners, carpools, questions · for registered parents':esc([ev.where,ev.when].filter(Boolean).join(' · '))+' · for registered parents'}</div>`;
     if(me)h+=`<div class="sm" style="margin-top:6px">Signed in as <b>${esc(me.label)}</b> · <button class="clink" data-act="cmout">Sign out</button></div>`;
     else if(adm)h+=`<div class="sm" style="margin-top:6px">Admin view · posts you make are signed <b>p1440 Tour Director</b></div>`;
     h+='</div>';
-    if(!me&&!adm)return h+memosPublicHTML()+loginHTML();
+    if(!me&&!adm)return h+(gen?'':memosPublicHTML())+loginHTML();
     if(me&&me.needName)return h+nameHTML();
     const pend=adm&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
-    h+=`<div class="cmtabs">${Object.keys(SEC).map(k=>`<button class="${CM.tab===k?'on':''}" data-act="cmtab" data-t="${k}">${SEC[k][0]} ${SEC[k][1]}</button>`).join('')}${adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button>`:''}</div>`;
-    return h+(CM.tab==='members'?membersHTML():boardHTML()+genHTML())}
+    const memTab=adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button>`:'';
+    if(gen){if(adm)h+=`<div class="cmtabs"><button class="${CM.tab!=='members'?'on':''}" data-act="cmtab" data-t="memo">💬 Board</button>${memTab}</div>`;else h+='<div style="height:12px"></div>';
+      return h+(adm&&CM.tab==='members'?membersHTML():boardHTML('general'))}
+    h+=`<div class="cmtabs">${Object.keys(SEC).map(k=>`<button class="${CM.tab===k?'on':''}" data-act="cmtab" data-t="${k}">${SEC[k][0]} ${SEC[k][1]}</button>`).join('')}${memTab}</div>`;
+    return h+(CM.tab==='members'?membersHTML():boardHTML())}
   window.vComm=vComm;
   window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();let h=o.apply(this,arguments);
     if(S.div!=null&&divs().includes(S.div))return h;
     h=h.replace(/<div class="hero"><div class="sm mut b">[^<]*<\/div>/,'<div class="hero">'); // Dec 17: drop the small event-name line above "Find your athlete"
-    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">For parents: event memos · where to eat, stay &amp; visit · General board</div></span><span class="mut" style="font-size:22px">›</span></button>`;
+    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">For parents: connect with other parents · event memos · where to eat, stay &amp; visit</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
 
   // ---------- nav ----------
@@ -161,7 +166,7 @@
   // ---------- form fields survive re-renders ----------
   document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cf)return;if(t.id==='cf_mq'){CM.mq=t.value;const l=document.getElementById('cmmlist');if(l)l.innerHTML=memListHTML();return}
     CM.f[t.id]=t.type==='checkbox'?(t.checked?'1':''):t.value});
-  document.addEventListener('change',e=>{const t=e.target;if(t.id==='cmev'){t.blur();CM.ev=t.value;lss('p1440cev',t.value);CM.posts=null;CM.pm=[];CM.form=null;CM.err='';if(CM.tab==='members')CM.tab='memo';render();refresh();return}
+  document.addEventListener('change',e=>{const t=e.target;if(t.id==='cmev'){t.blur();CM.ev=t.value;lss('p1440cev',t.value);CM.posts=null;CM.pm=[];CM.form=null;CM.err='';CM.tab='memo';render();refresh();return}
     if(t.dataset&&t.dataset.cf)CM.f[t.id]=t.type==='checkbox'?(t.checked?'1':''):t.value});
   const clr=(...ids)=>ids.forEach(i=>delete CM.f[i]);
   const done=(msg)=>{CM.err='';if(msg)toast(msg);render()};
@@ -169,7 +174,7 @@
 
   // ---------- actions ----------
   Object.assign(A,{
-    cmopen:()=>A.go({v:'comm'}),
+    cmopen:()=>{CM.ev=EV();CM.tab='memo';CM.posts=null;lss('p1440cev',CM.ev);A.go({v:'comm'})},
     cmdis:d=>{const L=(lsg('p1440cdis')||'').split(',').filter(Boolean);L.push(d.id);lss('p1440cdis',L.slice(-50).join(','));const b=document.getElementById('cmban');if(b)b.remove()},
     cmtab:d=>{CM.tab=d.t;CM.form=null;CM.err='';render();if(d.t==='members')loadAdm().then(render)},
     cmtopic:d=>{CM.topic=d.t;render()},
