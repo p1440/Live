@@ -98,6 +98,7 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
         const merged=merge3(p.base,SY.pend[id].data,remote);SY.srv[id]=remote;SY.ver[id]=d.v||0;SY.pend[id]={data:merged,base:remote?clone(remote):null,ver:d.v||0};
         S.matches={...S.matches,[id]:merged};persist();bump();render();if(!isTi){SY.merged++;toast('Combined with another scorer’s entry on this court')}continue}
       if(d.err==='code'){SY.blocked=true;setState('code');askScorerCode();return}
+      if(d.err==='locked'){delete SY.pend[id];const sv=SY.srv[id];const mm={...S.matches};if(sv)mm[id]=sv;else delete mm[id];S.matches=mm;persist();bump();render();toast('🔒 This pool is locked. Ask the Tour Director to change a score.');continue}
       if(d.err==='bad'){delete SY.pend[id];persist();toast('That change couldn’t be saved');continue}
       setState('offline');await sleep(delay);delay=Math.min(delay*2,15000)}}
   // a local edit is never replaced by an older copy from the server while it is still saving (newer local edits are left alone)
