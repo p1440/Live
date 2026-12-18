@@ -10,7 +10,42 @@
 //  Pool lock (Dec 18): admin locks a pool (pool play only) from the pool card; then only the admin code can change its scores
 //  (enforced on the server in save_match via event_config.locks). Unlock any time. Playoffs still fill in automatically.
 //  🎥 ✏️ (Dec 18): phones with the scorer code can add/edit any team's live link + jersey note; players/parents edit only their own team.
-//  "Switched" flips the two team boxes left/right on that phone so they match the court (also a manual flip button).
+//  Sides (Dec 18): scorer picks Side A/B per set; "Switched ✓" flips both teams for everyone (saved with the match); the team on
+//  side A shows on the left of the scorer screen; overlay shows the side + jersey color dots (initials when colors clash).
+// ===== Dec 18: court sides (A/B) + jersey color dots — shared helpers, also used by the score overlay =====
+//  Each player picks a tank color (+ optional 2nd color) in the 🎥 ✏️ editor; a dot shows next to their last name.
+//  If two or more of the four players on a court have the same colors, their dots also show their first initial.
+//  Side A/B: the scorer picks which end (e.g. 7A / 7B) a team is on at the start of each set; "Switched ✓" flips both teams.
+(function(){
+  if(window.__cdots)return;window.__cdots=1;
+  const COLS=window.JCOLS=[['white','#ffffff',1],['grey','#9aa3a8',1],['black','#141414',0],['red','#d62828',0],['orange','#f77f00',0],['yellow','#fcd34d',1],
+    ['green','#2a9d55',0],['teal','#14a3a8',0],['blue','#1e6fd9',0],['navy','#1d2d5c',0],['purple','#7b3fbf',0],['pink','#ff6fae',1]];
+  const CK={};COLS.forEach(c=>CK[c[0]]=c);window.JCK=CK;
+  const pc=(id,k)=>{try{return(pinfo(id)[k])||{}}catch(e){return{}}};
+  const ckey=p=>CK[p.c1]?p.c1+'|'+(CK[p.c2]&&p.c2!==p.c1?p.c2:''):'';
+  // players (team|index) whose colors match another player's on the same court
+  window.jClash=function(ids){const cnt={},who=[];ids.filter(Boolean).forEach(id=>{pnames(id).forEach((_,k)=>{const key=ckey(pc(id,k));if(key){cnt[key]=(cnt[key]||0)+1;who.push([id+'|'+k,key])}})});
+    const out={};who.forEach(([w,key])=>{if(cnt[key]>1)out[w]=1});return out};
+  window.jDot=function(id,k,clash,cls){const p=pc(id,k);const a=CK[p.c1];if(!a)return'';const b=CK[p.c2]&&p.c2!==p.c1?CK[p.c2]:null;
+    const bg=b?`linear-gradient(90deg,${a[1]} 50%,${b[1]} 50%)`:a[1];const ini=clash&&clash[id+'|'+k]?((pnames(id)[k]||'?').trim()[0]||'').toUpperCase():'';
+    return`<span class="${cls||'jdot'}" style="background:${bg};color:${a[2]?'#0a202c':'#fff'}" title="${esc(a[0]+(b?' / '+b[0]:''))}">${esc(ini)}</span>`};
+  window.jLast=n=>{const x=String(n||'').trim().split(/\s+/);return x[x.length-1]||''};
+  // side helpers: m.sideA = side of team A ('A'|'B') for set m.sideSet
+  window.sideCur=mi=>{const m=mi&&mi.m;if(!m)return 0;try{return Math.min(tally(m).cur,2)}catch(e){return 0}};
+  window.sideOf=(mi,sd)=>{const m=mi&&mi.m;if(!m||!m.sideA||m.sideSet!==sideCur(mi)||mi.st==='final')return'';return sd==='A'?m.sideA:(m.sideA==='A'?'B':'A')};
+  const st=document.createElement('style');st.textContent=
+   '.jdot{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1.5px solid rgba(10,32,44,.35);vertical-align:-2px;margin:0 3px;font-size:9px;font-weight:900;line-height:1;box-sizing:border-box}'+
+   '#ovl .ovdot{display:inline-flex;align-items:center;justify-content:center;width:3.6vw;height:3.6vw;border-radius:50%;border:.3vw solid rgba(255,255,255,.75);vertical-align:middle;margin:-.4vw .9vw 0 .3vw;font-size:2.3vw;font-weight:900;line-height:1;box-sizing:border-box}#ovl .ovn.ovn2{font-size:4.2vw}'+
+   '#ovl .ovside{display:inline-block;background:#fff;color:#0a202c;border-radius:1vw;padding:.1vw 1.2vw;font-size:3.4vw;font-weight:900;margin-right:1.6vw;vertical-align:.3vw}'+
+   '#ovl .ovsl{opacity:.6;margin:0 .6vw}';
+  document.head.appendChild(st);
+  // overlay: side chip + last names with color dots
+  if(typeof ovHTML==='function')window.ovHTML=(function(o){return function(){let h=o.apply(this,arguments);try{const mi=ovPick();if(!mi||!mi.a||!mi.b)return h;
+    const clash=jClash([mi.a,mi.b]);let n=0;
+    h=h.replace(/<span class="ovn">[\s\S]*?<\/span>/g,full=>{const sd=n===0?'A':n===1?'B':null;n++;if(!sd)return full;const id=sd==='A'?mi.a:mi.b;const side=sideOf(mi,sd);
+      const names=pnames(id).map((nm,k)=>jDot(id,k,clash,'ovdot')+esc(jLast(nm))).join('<span class="ovsl">/</span>');
+      return`<span class="ovn ovn2">${side?`<span class="ovside">${side}</span>`:''}${names}</span>`})}catch(e){}return h}})(ovHTML);
+})();
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
   const SB=window.SB2||(window.supabase&&typeof SUPABASE_URL!=='undefined'&&/^https:/.test(SUPABASE_URL)?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null);
@@ -119,6 +154,8 @@
    '.swbar{display:flex;align-items:center;gap:10px;background:#f5b335;color:#0a202c;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:16px;animation:swp 1s ease-in-out infinite alternate}.swbar .sp{flex:1}.swbar button{border:0;background:#0a202c;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;font-size:15px}@keyframes swp{from{box-shadow:0 0 0 0 rgba(245,179,53,.0)}to{box-shadow:0 0 0 6px rgba(245,179,53,.35)}}'+
    '.swrow{display:flex;justify-content:center;margin:0 0 8px}.swrow button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;color:var(--deep)}.sb.flip .tp.a{order:2}.sb.flip .tp.b{order:1}'+
    '.lockbar{display:flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:6px 10px;margin:8px 0;font-size:13px}.lockbar.on{border:1.5px solid #0a202c;background:#eef1f3}.lockbar button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:800;color:var(--deep)}.lockbar.on button{background:#0a202c;color:#fff;border-color:#0a202c}.sb.locked{opacity:.55;pointer-events:none}.sb.locked+*{}'+
+   '.sidepick{border:2px solid #14a3a8;background:#e8f7f8;border-radius:14px;padding:10px 12px;margin:0 0 10px}.sidepick .btns{margin-top:8px}.sidechip{display:inline-block;background:#0a202c;color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:800;margin-bottom:4px}'+
+   '.cpick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}.cpick button{width:28px;height:28px;border-radius:50%;border:2px solid rgba(10,32,44,.25);padding:0;font-size:12px;font-weight:800;color:#0a202c}.cpick button.on{outline:3px solid #0a202c;outline-offset:2px}.cpick button.none{background:#fff;color:#8a969c}'+
    '.funrow.fix .funb{border-color:#b42318;background:#fde8e6}.funrow.fix .funb::after{content:"−";position:absolute;left:-5px;bottom:-5px;background:#b42318;color:#fff;border-radius:99px;font-size:11px;font-weight:900;width:15px;height:15px;line-height:15px;text-align:center}.fixb{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;color:#b42318}.fixb.on{background:#b42318;color:#fff;border-color:#b42318}'+
    '.funrow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
@@ -161,11 +198,14 @@
        const row=`<div class="funrow${fx?' fix':''}">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">${fx?'<b style="color:#b42318">Tap a badge to take one away</b>':'Ace · Sky · Block · Nectar · Gator'} · <button class="fixb${fx?' on':''}" data-act="funfix" data-id="${esc(mi.id)}" data-t="${esc(tid)}">${fx?'Done':'➖ Fix'}</button></div>`;
       const re=new RegExp('(<button class="plus" data-act="pt" data-id="'+mi.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" data-side="'+sd+'"[^>]*>\\+1</button></div>)');h=h.replace(re,'$1'+row)});
     // switch sides: flip the boxes to match the court, and a prompt every 7 points (sets 1–2) / 5 points (set 3)
-    if(h.indexOf('<div class="sb">')>=0){const sw=swInfo(mi);let top='';
-      if(sw&&!SWACK[sw.key]){top=`<div class="swbar"><span style="font-size:22px">🔄</span><span class="sp"><b>Switch sides</b><div class="sm">${sw.tot} points played in set ${sw.cur+1}</div></span><button data-act="swdone" data-id="${esc(mi.id)}" data-k="${esc(sw.key)}">Switched ✓</button></div>`;
+    if(h.indexOf('<div class="sb">')>=0){const m=mi.m||{};const sw=swInfo(mi);const cur=sideCur(mi);const sa=sideOf(mi,'A'),sb=sideOf(mi,'B');const ct=mi.court||'';let top='';
+      if(sw&&m.swk!==sw.key&&!SWACK[sw.key]){top=`<div class="swbar"><span style="font-size:22px">🔄</span><span class="sp"><b>Switch sides</b><div class="sm">${sw.tot} points played in set ${sw.cur+1}</div></span><button data-act="swdone" data-id="${esc(mi.id)}" data-k="${esc(sw.key)}">Switched ✓</button></div>`;
         if(SWBUZZ!==sw.key){SWBUZZ=sw.key;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}
-      top+=`<div class="swrow"><button data-act="swflip" data-id="${esc(mi.id)}">🔄 Flip left / right to match the court</button></div>`;
-      h=h.replace('<div class="sb">',top+'<div class="sb'+(SWFL[mi.id]?' flip':'')+'">')}
+      if(mi.st!=='final'){
+        if(!sa)top+=`<div class="sidepick"><div class="b">Set ${cur+1} · Which side is ${esc(short(mi.a))} on?</div><div class="sm mut">Pick once each set. “Switched ✓” flips both teams after that.</div><div class="btns"><button class="btn pri" data-act="sidepick" data-id="${esc(mi.id)}" data-s="A">Side ${esc(ct)}A</button><button class="btn pri" data-act="sidepick" data-id="${esc(mi.id)}" data-s="B">Side ${esc(ct)}B</button></div></div>`;
+        else top+=`<div class="swrow"><button data-act="sideswap" data-id="${esc(mi.id)}">⇄ Wrong side? Swap ${esc(ct)}A / ${esc(ct)}B</button></div>`}
+      if(sa){h=h.replace('<div class="tp a">','<div class="tp a"><div class="sidechip">Side '+esc(ct)+sa+'</div>').replace('<div class="tp b">','<div class="tp b"><div class="sidechip">Side '+esc(ct)+sb+'</div>')}
+      h=h.replace('<div class="sb">',top+'<div class="sb'+(sa==='B'?' flip':'')+'">')}
     if(isLocked(mi.p)){const ban=`<div class="lockbar on" style="margin:0 0 10px">🔒 <b>${esc(shortName(mi.p))} is locked</b><span class="sp"></span>${isAdmin()?`<span class="sm">You can still edit as admin</span>`:'<span class="sm">Scores are final</span>'}</div>`;
       const k=h.indexOf('<div class="sb');if(k>=0)h=h.slice(0,k)+ban+h.slice(k);if(!isAdmin())h=h.replace(/<div class="sb( flip)?">/,'<div class="sb$1 locked">')}
     if(mi.st==='up')return h;
@@ -227,6 +267,20 @@
   // any team's live link and jersey note, e.g. on the score screen. Everyone, signed in or not, sees the links and notes.
   window.canEditTeam=(function(o){return function(id){return o.apply(this,arguments)||(canScore()&&!!id&&!!lsg('p1440scode')&&(C().teams||[]).some(t=>t.id===id))}})(canEditTeam);
 
+  // ---------- jersey colors in the 🎥 ✏️ editor ----------
+  const cpick=(k,w,val)=>`<div class="cpick" data-k="${k}" data-w="${w}"><button class="none${val?'':' on'}" data-act="tcol" data-k="${k}" data-w="${w}" data-c="" title="None">✕</button>${JCOLS.map(c=>`<button class="${val===c[0]?'on':''}" style="background:${c[1]}" data-act="tcol" data-k="${k}" data-w="${w}" data-c="${c[0]}" title="${c[0]}" aria-label="${c[0]}"></button>`).join('')}</div><input type="hidden" id="ti_c${w}_${k}" value="${esc(val||'')}">`;
+  window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);const md=S.modal;if(md&&md.t==='tinfo'){const el=document.getElementById('modal');const P=pinfo(md.id);
+      P.forEach((p,k)=>{const inp=el.querySelector('#ti_look_'+k);if(!inp)return;const box=document.createElement('div');
+        box.innerHTML=`<label class="f">👕 Tank color <span class="mut sm">(shows as a dot by your name on the live score)</span></label>${cpick(k,1,JCK[p.c1]?p.c1:'')}<label class="f">2nd color <span class="mut sm">(optional: bottoms, visor or stripe)</span></label>${cpick(k,2,JCK[p.c2]?p.c2:'')}`;
+        inp.insertAdjacentElement('afterend',box)})}return r}})(renderModal0);
+  // dots next to each player's name on the match screen (scorers and public)
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b)return h;const clash=jClash([mi.a,mi.b]);
+    [mi.a,mi.b].forEach(id=>pnames(id).forEach((nm,k)=>{const d=jDot(id,k,clash);if(!d)return;const re=new RegExp('(<span class="pn"[^>]*>'+esc(nm).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(</span>)','g');h=h.replace(re,'$1'+d+'$2')}));return h}})(vScore);
+  window.hasInfo=(function(o){return function(id){return o.apply(this,arguments)||pinfo(id).some(p=>JCK[p.c1])}})(hasInfo);
+  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const id=S.team;if(!(C().teams||[]).some(t=>t.id===id))return h;
+    pnames(id).forEach((nm,k)=>{const d=jDot(id,k,null);if(d)h=h.replace('<b style="min-width:110px">'+esc(nm)+'</b>','<b style="min-width:110px">'+esc(nm)+d+'</b>')});return h}})(vTeam);
+  if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{if((a||{}).sideA!==(b||{}).sideA||(a||{}).sideSet!==(b||{}).sideSet)return'⇄ Side '+((b||{}).sideA||'')+' set';if((a||{}).swk!==(b||{}).swk)return'🔄 Switched sides'}catch(e){}return o.apply(this,arguments)}})(undoLabel);
+
   // Undo bar label for scorekeeper badges (patch.js shows Undo for 15 s)
   if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}for(const tid of Object.keys((a||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=(((b||{}).fun||{})[tid]||{})[k]||0;if(y<x)return'➖ '+CATK[k][2]+' removed · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
 
@@ -236,7 +290,14 @@
       if(!L&&!standings(p).complete&&!confirm(shortName(p)+' still has matches to play. Lock it anyway? Scorers won\u2019t be able to enter scores until you unlock.'))return;
       const c=clone(C());c.locks=Object.assign({},c.locks||{});if(L)delete c.locks[p.id];else c.locks[p.id]=true;saveCfg(c);toast(L?'🔓 '+shortName(p)+' unlocked: scorers can edit again':'🔒 '+shortName(p)+' locked')},
     swflip:d=>{SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
-    swdone:d=>{SWACK[d.k]=1;SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
+    swdone:d=>{SWACK[d.k]=1;if(!canScore()){render();return}editMatch(d.id,m=>{m.swk=d.k;const cur=Math.min(tally(m).cur,2);if(m.sideA&&m.sideSet===cur)m.sideA=m.sideA==='A'?'B':'A'})},
+    sidepick:d=>{if(!canScore())return;editMatch(d.id,m=>{m.sideA=d.s==='B'?'B':'A';m.sideSet=Math.min(tally(m).cur,2)})},
+    sideswap:d=>{if(!canScore())return;editMatch(d.id,m=>{if(m.sideA)m.sideA=m.sideA==='A'?'B':'A'})},
+    tcol:d=>{const inp=document.getElementById('ti_c'+d.w+'_'+d.k);if(!inp)return;inp.value=d.c||'';document.querySelectorAll('.cpick[data-k="'+d.k+'"][data-w="'+d.w+'"] button').forEach(b=>b.classList.toggle('on',(b.dataset.c||'')===(d.c||'')))},
+    tisave:d=>{const n=pnames(d.id).length;const players=[];for(let k=0;k<n;k++){let st=((document.getElementById('ti_stream_'+k)||{}).value||'').trim();const lk=((document.getElementById('ti_look_'+k)||{}).value||'').trim().slice(0,40);
+        if(st&&!/^https?:\/\//i.test(st))st='https://'+st;if(st&&!okStream(st)){toast('Use an Instagram, TikTok, YouTube or Facebook link');return}
+        const c1=((document.getElementById('ti_c1_'+k)||{}).value||'');const c2=((document.getElementById('ti_c2_'+k)||{}).value||'');const o={stream:st,look:lk};if(JCK[c1]){o.c1=c1;if(JCK[c2]&&c2!==c1)o.c2=c2}players.push(o)}
+      setTeamInfo(d.id,{players});S.modal=null;renderModal();toast('Saved')},
     fun:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;
       if(FIXM[fk]){clearTimeout(FIXT[fk]);FIXT[fk]=setTimeout(()=>{delete FIXM[fk];render()},20000);
         const cur=((((findMatch(d.id)||{}).m||{}).fun||{})[d.t]||{})[d.k]||0;if(!cur){toast('No '+CATK[d.k][2]+' to take away');return}
