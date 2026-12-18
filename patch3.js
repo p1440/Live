@@ -1,4 +1,4 @@
-// ===== Dec 17: p1440 Live Community (v1) =====
+// ===== Dec 17: p1440 APP (community v1; called "Community" in early notes) =====
 //  Parents, coaches and p1440 staff only. Sign in with email + last 4 digits of the phone on file (VBL registration
 //  or the phone they gave when asking to join). Players' own emails can't sign in.
 //  Sections: 📣 Memos (Tour Director; also shown as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit, 🎓 Coaches' corner.
@@ -119,7 +119,7 @@
     h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
       <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
     return h}
-  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="cmh"><h1>💬 Community</h1><div class="sub">${esc(C().name||'p1440 Futures Tour')} · parents, coaches &amp; p1440 staff</div>`;
+  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="cmh"><h1>📱 p1440 APP</h1><div class="sub">${esc(C().name||'p1440 Futures Tour')} · parents, coaches &amp; p1440 staff</div>`;
     if(me)h+=`<div class="sm" style="margin-top:6px">Signed in as <b>${esc(me.label)}</b> · <button class="clink" data-act="cmout">Sign out</button></div>`;
     else if(adm)h+=`<div class="sm" style="margin-top:6px">Admin view · posts you make are signed <b>p1440 Tour Director</b></div>`;
     h+='</div>';
@@ -131,14 +131,16 @@
   window.vComm=vComm;
   window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();const h=o.apply(this,arguments);
     if(S.div!=null&&divs().includes(S.div))return h;
-    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">💬</span><span class="sp"><div class="t">Community</div><div class="s">Tour Director memos · where to eat, stay &amp; visit · coaches’ corner</div></span><span class="mut" style="font-size:22px">›</span></button>`;
+    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">Tour Director memos · where to eat, stay &amp; visit · coaches’ corner</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
 
   // ---------- nav ----------
-  if(!VIEWS.some(v=>v[0]==='comm'))VIEWS.splice(1,0,['comm','Community']);
+  if(!VIEWS.some(v=>v[0]==='comm'))VIEWS.splice(1,0,['comm','p1440 APP']);
   window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);const w=document.querySelector('nav.navq .nqw');
-    if(w&&!document.getElementById('cmnav')){const b=document.createElement('button');b.id='cmnav';b.dataset.act='go';b.dataset.v='comm';b.textContent='💬 Community';w.appendChild(b)}
+    if(w&&!document.getElementById('cmnav')){const b=document.createElement('button');b.id='cmnav';b.dataset.act='go';b.dataset.v='comm';b.textContent='📱 p1440 APP';w.appendChild(b)}
     const qi=document.getElementById('nq');if(qi&&document.getElementById('cmnav'))qi.placeholder=role()==='scorer'?'Find my court':'Find your athlete';
+    const tb=document.querySelector('#nav button[data-v="comm"]');const np=isAdmin()&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
+    if(tb&&np&&!tb.querySelector('.cnt'))tb.insertAdjacentHTML('beforeend',`<span class="cnt">${np}</span>`);
     return r}})(renderNav);
   window.render=(function(o){return function(){const r=o.apply(this,arguments);try{drawBanner()}catch(e){}return r}})(render);
 
@@ -160,7 +162,7 @@
     cmreqtog:()=>{CM.req=!CM.req;CM.err='';render()},
     cmlogin:async()=>{const e=val('cf_email').trim(),l=val('cf_last4').replace(/\D/g,'');if(!e||l.length!==4){fail(!e?'email':'nomatch');return}
       const r=await rpc('comm_login',{p_email:e,p_last4:l});if(!r.ok){fail(r.err);return}
-      CM.tok=r.token;lss('p1440ctok',r.token);CM.me=r.me;clr('cf_last4');CM.err='';await loadFeed();done('Welcome to the community')},
+      CM.tok=r.token;lss('p1440ctok',r.token);CM.me=r.me;clr('cf_last4');CM.err='';await loadFeed();done('Welcome to the p1440 APP')},
     cmreq:async()=>{const a={p_email:val('cf_remail').trim(),p_first:val('cf_rfirst').trim(),p_last:val('cf_rlast').trim(),p_phone:val('cf_rphone'),p_role:val('cf_rrole')||'parent',p_players:val('cf_rplayers')};
       const r=await rpc('comm_request',a);if(!r.ok){fail(r.err);return}
       if(r.status==='approved'){const ph=a.p_phone.replace(/\D/g,'');const l=await rpc('comm_login',{p_email:a.p_email,p_last4:ph.slice(-4)});
@@ -201,6 +203,9 @@
   A.go=(function(o){return function(d){const r=o.apply(this,arguments);if(d&&d.v==='comm'){CM.err='';(async()=>{await loadMe();await refresh();if(isAdmin())loadAdm().then(()=>{if(S.view==='comm')render()})})()}return r}})(A.go);
   const vis=()=>document.visibilityState!=='hidden';
   setInterval(()=>{if(vis())loadMemos()},60000);
+  // admin: keep the waiting-request count on the p1440 APP tab current
+  const admPoll=async()=>{if(!isAdmin()||!vis())return;const before=JSON.stringify(CM.adm&&CM.adm.members);await loadAdm();if(JSON.stringify(CM.adm&&CM.adm.members)!==before){renderNav();if(S.view==='comm'&&!typing())render()}};
+  setInterval(admPoll,60000);setTimeout(admPoll,1500);
   setInterval(()=>{if(vis()&&S.view==='comm'&&!typing()&&!CM.form)refresh()},30000);
   loadMemos();loadMe().then(()=>{if(S.view==='comm')refresh()});
 })();
