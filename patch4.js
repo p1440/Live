@@ -2,7 +2,7 @@
 //  Badges are earned by the team (both players share them) and are worked out live from the scores.
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
-//  Admin Awards tab: nominations (hide any), All-Tournament picks. (Weather Schmeather removed Dec 18.)
+//  Admin Awards tab: nominations (hide any), All-Tournament picks. (Removed Dec 18: Weather Schmeather, Work Crew, Power Pool Champ, Final Four.)
 //  Scorekeeper badges (Dec 18): Ace, Skyball 🚀, Monster Block, Nectar, Gator, Ninja 🥷 (dig), Boom 💥 (kill), Hang Loose 🤙🏼 (good sport); 2 rows of 4. Buttons under each team's score (always shown to staff); each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 //  Switch sides (Dec 18): scorer screen shows "🔄 Switch sides" every 7 total points in sets 1–2 and every 5 in set 3;
@@ -78,12 +78,9 @@
     ['boom','💥','Boom','fun','Great kill · awarded by the scorekeeper'],
     ['loose','🤙🏼','Hang Loose','fun','Good sport · awarded by the scorekeeper'],
     ['pool','👑','Pool Champ','court','Won your Round 1 pool'],
-    ['power','⚡','Power Pool Champ','court','Won your Round 2 power pool'],
-    ['final4','🏁','Final Four','court','Reached a playoff semifinal'],
     ['podium','🏆','Podium','big','Top 3 in the top playoff bracket'],
     ['champs','🏆','Bracket Champs','big','Won a playoff bracket'],
     ['iron','🦾','Iron Pair','court','Played 7 or more matches'],
-    ['work','🦺','Work Crew','court','Refereed every assigned match'],
     ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
     ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
   const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
@@ -123,12 +120,11 @@
         else if(d1f.length&&allWon){pend(id,'perfect',`${d1f.length}-0 so far · win the rest of Day 1`);if(straight)pend(id,'sweep',`No sets lost so far · keep it up`)}}
       const r1=mine.filter(mi=>(mi.p.round||1)===1&&!isBr(mi.p)),r2=mine.filter(mi=>(mi.p.round||1)===2&&!isBr(mi.p));
       if(r1.length>=2&&r2.length>=2&&r1.every(mi=>mi.st==='final'&&!won(mi))){if(r2.every(mi=>mi.st==='final'&&won(mi)))add(id,'bounce',`0-${r1.length} in Round 1, ${r2.length}-0 in Round 2`);else if(r2.every(mi=>mi.st!=='final'||won(mi)))pend(id,'bounce','0-'+r1.length+' in Round 1 · win every Round 2 match')}
-      const played=mine.filter(mi=>mi.st==='final').length;if(played>=7)add(id,'iron',`${played} matches played`);
-      const wk=AM.filter(mi=>mi.defW===id);if(wk.length&&wk.every(mi=>mi.st==='final'&&!(mi.m&&mi.m.workOverride&&mi.m.workOverride!==id)))add(id,'work',`${wk.length} match${wk.length>1?'es':''} refereed`)});
+      const played=mine.filter(mi=>mi.st==='final').length;if(played>=7)add(id,'iron',`${played} matches played`)});
     // pool champs
     P().forEach(p=>{if(isBr(p)||isCons(p))return;const st=standings(p);if(!st.complete||!st.rows[0])return;const r=p.round||1;
-      if(r===1)add(st.rows[0].id,'pool',p.name);else if(r===2)add(st.rows[0].id,'power',p.name)});
-    // playoffs: underdog, final four, podium, champs
+      if(r===1)add(st.rows[0].id,'pool',p.name)});
+    // playoffs: underdog, podium, champs
     const seedOf=(p,id)=>{for(let i=0;i<psize(p);i++)if(slotTeam(p,i)===id)return i+1;return null};
     const tops={};P().forEach(p=>{if(isBr(p)&&!isCons(p)&&!(p.div in tops))tops[p.div]=p.id});
     P().forEach(p=>{if(!isBr(p)||isCons(p))return;const bm=AM.filter(mi=>mi.p.id===p.id);const first={};
@@ -136,7 +132,6 @@
       Object.entries(first).forEach(([id,mi])=>{const opp=mi.a===id?mi.b:mi.a;if(!opp)return;const s=seedOf(p,id),o=seedOf(p,opp);if(!s||!o||s<=o)return;
         if(mi.st==='final'){const t=tally(mi.m);if(t.winner===sideOf(mi,id)&&!mi.m.forfeit)add(id,'underdog',`#${s} seed beat #${o} seed · ${where(mi)}`)}
         else pend(id,'underdog',`Beat the #${o} seed in ${mi.d.lab} to earn it`)});
-      bm.filter(mi=>/^Semifinal/.test(mi.d.lab||'')).forEach(mi=>[mi.a,mi.b].forEach(id=>add(id,'final4',p.name)));
       const fin=bm.find(mi=>(mi.d.lab||'')==='Final');const top=tops[p.div]===p.id;
       if(fin&&fin.st==='final'){const t=tally(fin.m);const W=t.winner==='A'?fin.a:fin.b,L=t.winner==='A'?fin.b:fin.a;
         if(top){add(W,'podium','1st · '+p.name,{place:1});add(L,'podium','2nd · '+p.name,{place:2});
@@ -174,7 +169,7 @@
   function badgesCard(id){const B=allBadges()[id]||{earned:{},pend:{}};const E=B.earned,PD=B.pend;
     const earned=CAT.filter(c=>E[c[0]]),pending=CAT.filter(c=>!E[c[0]]&&PD[c[0]]),locked=CAT.filter(c=>!E[c[0]]&&!PD[c[0]]);
     const podName=e=>e.place===1?'1st Place':e.place===2?'2nd Place':'3rd Place';const podIcon=e=>e.place===1?'🥇':e.place===2?'🥈':'🥉';
-    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
+    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(['perfect','sweep','iron','pool','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
       pending.map(c=>medal(c[0],'pend')).join('')+(BG.all?locked.map(c=>medal(c[0],'lock')).join(''):'');
     let det='';const k=BG.sel;if(k&&CATK[k]){const c=CATK[k];const e=E[k];const pt=PD[k];
       det=`<div class="bdet"><b>${c[1]} ${esc(c[2])}</b> <span class="mut">· ${esc(c[4])}</span>${e?`<ul>${e.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:pt?`<div style="margin-top:4px;color:var(--deep);font-weight:700">In reach: ${esc(pt)}</div>`:'<div class="mut" style="margin-top:4px">Not earned yet.</div>'}</div>`}
