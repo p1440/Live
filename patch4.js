@@ -1,6 +1,6 @@
 // ===== Dec 18: Badges (team page) + All-Tournament nominations =====
 //  Badges are earned by the team (both players share them) and are worked out live from the scores.
-//  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
+//  Only the admin (Tour Director) can nominate a team or one player for the All-Tournament Team (character; admin-only since Dec 18);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
 //  Iron Pair (Dec 18): as soon as a team starts its 7th match (forfeits don't count).
 //  Pool Champ (Dec 18): won a Round 1 or Round 2 pool (×2 if both).
@@ -181,7 +181,7 @@
     const n=earned.length;
     return`<div class="card" id="bdgcard"><div class="row" style="align-items:baseline"><h2 style="margin:0">Badges</h2><span class="sp"></span><span class="sm mut">${n} earned${pending.length?' · '+pending.length+' in reach':''}</span></div>
       <div style="height:10px"></div>${g?`<div class="bdgs">${g}</div>`:'<div class="sm mut">No badges yet. They unlock as matches finish.</div>'}${det}
-      <div class="btns" style="margin-top:10px"><button class="btn" data-act="bdgall">${BG.all?'Hide badges not earned':'See all '+CAT.length+' badges'}</button>${canScore()?`<button class="btn" data-act="nomopen" data-id="${esc(id)}">💜 Nominate for All-Tournament</button>`:''}</div></div>`}
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="bdgall">${BG.all?'Hide badges not earned':'See all '+CAT.length+' badges'}</button>${isAdmin()?`<button class="btn" data-act="nomopen" data-id="${esc(id)}">💜 Nominate for All-Tournament</button>`:''}</div></div>`}
   function nomBanner(id){const ns=BG.noms.filter(n=>n.team===id);const at=(C().allTour||[]).find(x=>(x.id||x)===id);
     if(at)return`<div class="nomban">🏅 <b>All-Tournament Team!</b> ${x(at)}Congratulations from the Tour Director.</div>`;
     if(!ns.length)return'';return`<div class="nomban">💜 <b>Nominated for the All-Tournament Team</b> (${ns.length} nomination${ns.length>1?'s':''}). Please stick around after your last match on Day 2 for the awards.</div>`;
@@ -212,7 +212,7 @@
       h=h.replace('<div class="sb">',top+'<div class="sb'+(sa==='B'?' flip':'')+'">')}
     if(isLocked(mi.p)){const ban=`<div class="lockbar on" style="margin:0 0 10px">🔒 <b>${esc(shortName(mi.p))} is locked</b><span class="sp"></span>${isAdmin()?`<span class="sm">You can still edit as admin</span>`:'<span class="sm">Scores are final</span>'}</div>`;
       const k=h.indexOf('<div class="sb');if(k>=0)h=h.slice(0,k)+ban+h.slice(k);if(!isAdmin())h=h.replace(/<div class="sb( flip)?">/,'<div class="sb$1 locked">')}
-    if(mi.st==='up')return h;
+    if(mi.st==='up'||!isAdmin())return h;
     return h+`<div class="card"><h2>💜 All-Tournament nomination</h2><div class="legend" style="margin:-4px 0 8px">See great character? Nominate a team or one player. The reason shows on their team page.</div><div class="btns"><button class="btn" data-act="nomopen" data-id="${esc(mi.a)}" data-m="${esc(mi.id)}">${esc(short(mi.a))}</button><button class="btn" data-act="nomopen" data-id="${esc(mi.b)}" data-m="${esc(mi.id)}">${esc(short(mi.b))}</button></div></div>`}})(vScore);
   function nomSheet(){const f=BG.f;const id=f.team;const names=pnames(id);let d=document.getElementById('nomsheet');if(!d){d=document.createElement('div');d.id='nomsheet';document.body.appendChild(d)}
     d.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Nominate for All-Tournament</h3><div class="sm mut">For character: sportsmanship, encouragement, respect. The reason will show on the team page. The Tour Director picks the All-Tournament Team on Day 2.</div>
@@ -226,7 +226,7 @@
     d.querySelector('#nomgo').onclick=async()=>{const why=(f.why||'').trim();const er=d.querySelector('#nomerr');if(why.length<3){er.textContent='Add a short reason.';er.style.display='block';return}
       const code=isAdmin()?adminCode():(lsg('p1440scode')||'');const r=await rpc('badge_nominate',{p_code:code,p_team:id,p_player:f.player||null,p_reason:why,p_by:myName()||(isAdmin()?'Tour Director':'Staff'),p_match:f.match||null});
       if(r&&r.ok){d.remove();toast('Nominated — thank you!');BG.f={};await loadNoms();memo.bdg=null;render();return}
-      const msg={code:'Scorer code needed. Enter it on any match first.',dup:'You already nominated them.',player:'Pick a player on this team.',reason:'Add a short reason.',slow:'Too many nominations from this phone. Try again later.',team:'Team not found.'}[r&&r.err]||'No connection — try again.';er.textContent=msg;er.style.display='block'}}
+      const msg={code:'Only the admin can nominate. Unlock Admin first.',dup:'You already nominated them.',player:'Pick a player on this team.',reason:'Add a short reason.',slow:'Too many nominations from this phone. Try again later.',team:'Team not found.'}[r&&r.err]||'No connection — try again.';er.textContent=msg;er.style.display='block'}}
 
   // ---------- admin: Awards tab ----------
   if(!VIEWS.some(v=>v[0]==='badges')){const i=VIEWS.findIndex(v=>v[0]==='comm');VIEWS.splice(i>=0?i+1:1,0,['badges','Awards',1])}
@@ -310,7 +310,7 @@
     funfix:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;clearTimeout(FIXT[fk]);if(FIXM[fk])delete FIXM[fk];else{FIXM[fk]=1;FIXT[fk]=setTimeout(()=>{delete FIXM[fk];render()},20000)}render()},
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
-    nomopen:d=>{if(!canScore())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
+    nomopen:d=>{if(!isAdmin())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
     awpick:d=>{if(!isAdmin())return;const c=clone(C());const L=c.allTour||[];const has=L.some(x=>(x.id||x)===d.id);c.allTour=has?L.filter(x=>(x.id||x)!==d.id):[...L,{id:d.id}];saveCfg(c);toast(has?'Removed from All-Tournament Team':tname(d.id)+' added to the All-Tournament Team')},
     awhide:async d=>{const r=await rpc('badge_nom_hide',{p_code:adminCode(),p_id:+d.id,p_hidden:d.h==='1'});if(!(r&&r.ok)){toast('Couldn’t update');return}await Promise.all([loadAdm(),loadNoms()]);memo.bdg=null;render()}
   });
