@@ -274,3 +274,20 @@
   setInterval(()=>{if(vis()&&S.view==='comm'&&!typing()&&!CM.form)refresh()},30000);
   loadMemos();loadMe().then(()=>{if(S.view==='comm')refresh()});
 })();
+
+// ===== Dec 18: consolation pairings never repeat a matchup from earlier in the event =====
+// Before, only bracket games were checked. Now any finished match in the division (pool play, power pools, bracket) counts.
+// Priority: no rematch, then no same-club pairing, then balanced seeds (best loser vs worst loser).
+window.consPairs=function(p){const k='cp:'+p.id;if(k in memo)return memo[k];memo[k]=null;const par=pool(p.of);if(!par)return null;const thru=p.thru||2;
+  const feed=bracketDefs(par).filter(d=>d.br<=thru);const rs=feed.map(d=>result(par,d.n));if(!rs.every(Boolean))return null;
+  const seed=id=>{for(let i=0;i<psize(par);i++)if(slotTeam(par,i)===id)return i+1;return 99};
+  const L=rs.map(r=>r.loser).sort((a,b)=>seed(a)-seed(b));const n=L.length;const ix={};L.forEach((id,i)=>ix[id]=i);
+  const club=id=>(((C().teams||[]).find(t=>t.id===id)||{}).club||'').trim().toLowerCase();
+  const met=new Set();const add=(a,b)=>{if(a&&b){met.add(a+'|'+b);met.add(b+'|'+a)}};
+  P().filter(q=>q.div===par.div&&!q.of).forEach(q=>defs(q).forEach(d=>{const r=result(q,d.n);if(r)add(r.a,r.b)}));
+  const cost=(a,b)=>[met.has(a+'|'+b)?1:0,club(a)&&club(a)===club(b)?1:0,Math.abs(ix[a]+ix[b]-(n-1))];
+  const better=(x,y)=>{for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]<y[i];return false};
+  const solve=rem=>{if(rem.length<2)return{c:[0,0,0],pairs:[]};const a=rem[0];let best=null;
+    for(let j=rem.length-1;j>=1;j--){const b=rem[j];const sub=solve(rem.filter((_,x)=>x!==0&&x!==j));const pc=cost(a,b);const c=[pc[0]+sub.c[0],pc[1]+sub.c[1],pc[2]+sub.c[2]];
+      if(!best||better(c,best.c))best={c,pairs:[[a,b],...sub.pairs]}}return best};
+  return memo[k]=solve(L).pairs};
