@@ -1,7 +1,8 @@
 // ===== Dec 17: p1440 APP (community v1; called "Community" in early notes) =====
-//  Parents, coaches and p1440 staff only. Sign in with email + last 4 digits of the phone on file (VBL registration
-//  or the phone they gave when asking to join). Players' own emails can't sign in.
-//  Sections: 📣 Memos (Tour Director; also shown as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit, 🎓 Coaches' corner.
+//  Registered parents and p1440 staff only (coaches removed Dec 17). Opens full-screen with its own top bar and a "p1440 Live ↗" link.
+//  Sign in with email + last 4 digits of the phone on file (VBL registration or the phone they gave when asking to join).
+//  Players' own emails can't sign in.
+//  Sections: 📣 Memos (Tour Director; also shown as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit.
 //  Admin: Members tab (approve requests, add/approve someone by hand, decline/block), reports, post memos, hide/pin.
 (function(){
   if(window.OV)return;
@@ -10,7 +11,7 @@
   const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
   const EV=()=>(C()&&C().commEvent)||'winter-2026';
   const CM=window.CM={tok:lsg('p1440ctok'),me:null,posts:null,memos:[],tab:'memo',topic:'',form:null,f:{},busy:false,adm:null,mq:'',req:false,err:''};
-  const SEC={memo:['📣','Memos'],eat:['🍽','Eat'],stay:['🏨','Stay'],visit:['🌴','Visit'],coach:['🎓','Coaches']};
+  const SEC={memo:['📣','Memos'],eat:['🍽','Eat'],stay:['🏨','Stay'],visit:['🌴','Visit']};
   const PH={memo:'Headline (e.g. Weather delay: courts reopen 9:30)',eat:'Restaurant name',stay:'Hotel or rental',visit:'Place to visit',coach:'Tip title'};
   const TOPICS=['Skills','Nutrition','Mental','Recovery','Other'];
   async function rpc(fn,args){try{const r=await SB.rpc(fn,args);if(r.error)return{err:'net'};return r.data||{}}catch(e){return{err:'net'}}}
@@ -25,7 +26,7 @@
 
   // ---------- styles ----------
   const st=document.createElement('style');st.textContent=
-   '.cmh h1{font-size:26px;margin:4px 0 2px;letter-spacing:-.4px}.cmh .sub{color:var(--mut);font-size:13px}'+
+   '.cmh h1{font-size:21px;line-height:1.2;margin:2px 0 3px;letter-spacing:-.3px}.cmh .sub{color:var(--mut);font-size:13px}'+
    '.cmtabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0 10px;padding-bottom:2px}.cmtabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px;color:var(--ink)}.cmtabs button.on{background:var(--deep);border-color:var(--deep);color:#fff}.cmtabs .cnt{background:#d14343;color:#fff;border-radius:99px;font-size:11px;padding:1px 6px;margin-left:5px}'+
    '.cpost{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.cpost.pin{border-color:#f5b335;background:#fffaf0}.cpost.hid{opacity:.55;border-style:dashed}'+
    '.cpost .ct{font-weight:800;font-size:16px;line-height:1.3;color:var(--ink);word-break:break-word}.cpost .ct a{color:var(--deep)}.cpost .cb{font-size:14px;line-height:1.45;margin-top:4px;white-space:pre-wrap;word-break:break-word}'+
@@ -38,6 +39,7 @@
    '.cstat{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;text-transform:uppercase}.cstat.approved{background:#e2f6ea;color:#1f9d55}.cstat.pending{background:#fff1d6;color:#c97a00}.cstat.declined,.cstat.blocked{background:#fdecec;color:#b42318}'+
    '#cmban{display:flex;gap:10px;align-items:flex-start;background:#0e5a73;color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px;cursor:pointer}#cmban .t{font-weight:800}#cmban .s{font-size:13px;opacity:.9;margin-top:2px}#cmban .x{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:8px;padding:2px 9px;font-size:16px;line-height:1.4}'+
    '.cmhome{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;width:100%;text-align:left;color:var(--ink)}.cmhome .i{font-size:28px}.cmhome .t{font-weight:800;font-size:16px}.cmhome .s{font-size:12.5px;color:var(--mut);margin-top:2px}'+
+   'body.appmode>header{display:none}.apbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#0e5a73;color:#fff;margin:-14px -14px 12px;padding:12px 14px}.apbar .an{font-weight:900;font-size:19px;letter-spacing:-.3px}.apbar .sp{flex:1}.apbar .al{border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:13px;white-space:nowrap}'+
    'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}#cmnav{flex:none;border:1.5px solid #d8d0bd;background:#fff;border-radius:12px;padding:9px 11px;font-weight:800;font-size:14px;color:var(--deep);white-space:nowrap}';
   document.head.appendChild(st);
 
@@ -66,7 +68,7 @@
       ${p.section!=='memo'&&CM.me?`<button class="clike${p.liked?' on':''}" data-act="cmlike" data-id="${p.id}">👍 ${p.likes||0}</button>`:p.section!=='memo'?`<span>👍 ${p.likes||0}</span>`:''}</div>
       <div class="cm" style="margin-top:4px">${CM.me&&!p.mine?`<button class="clink" data-act="cmreport" data-id="${p.id}">Report</button>`:''}${p.mine||canMod?`<button class="clink" data-act="cmdel" data-id="${p.id}">Delete</button>`:''}
       ${canMod?`<button class="clink" data-act="cmmod" data-id="${p.id}" data-a="${p.hidden?'show':'hide'}">${p.hidden?'Show':'Hide'}</button>`:''}${adm?`<button class="clink" data-act="cmmod" data-id="${p.id}" data-a="${p.pinned?'unpin':'pin'}">${p.pinned?'Unpin':'Pin to top'}</button>`:''}</div></div>`}
-  function canPost(sec){if(isAdmin())return true;if(!CM.me)return false;const r=CM.me.role;if(sec==='memo')return r==='staff';if(sec==='coach')return r==='coach'||r==='staff';return true}
+  function canPost(sec){if(isAdmin())return true;if(!CM.me)return false;const r=CM.me.role;if(sec==='memo')return r==='staff';if(sec==='coach')return false;return true}
   function formHTML(sec){return`<div class="card cform"><h2>${SEC[sec][0]} New ${sec==='memo'?'memo':sec==='coach'?'coaching tip':'recommendation'}</h2>
     ${inp('cf_title',PH[sec],'text','maxlength="120"')}<textarea id="cf_body" data-cf="1" maxlength="1000" placeholder="${sec==='memo'?'Details families need to know':sec==='coach'?'Why it helps (optional)':'What’s good, prices, tips (optional)'}">${esc(val('cf_body'))}</textarea>
     ${inp('cf_url',sec==='coach'?'Link to video or article (https://…)':sec==='memo'?'Link (optional)':'Google Maps or website link (optional)','url')}
@@ -83,15 +85,14 @@
     if(!L.length)h+=`<div class="card mut sm">${sec==='memo'?'No memos yet. Weather delays, road closures and schedule changes will show here.':sec==='coach'?'No coaching tips yet.':'Nothing here yet. Be the first to share a favorite spot.'}</div>`;
     return h+L.map(postHTML).join('')}
   function memosPublicHTML(){const L=CM.memos||[];if(!L.length)return'';return`<h2 style="margin:14px 2px 8px">📣 Memos from the Tour Director</h2>`+L.slice(0,5).map(m=>postHTML({...m,section:'memo'})).join('')}
-  function loginHTML(){return`<div class="card cform"><h2>Sign in</h2><div class="sm mut">For parents, coaches and p1440 staff. Use the email from your VBL registration.</div>
+  function loginHTML(){return`<div class="card cform"><h2>Sign in</h2><div class="sm mut">For registered parents. Use the email from your VBL registration.</div>
       ${inp('cf_email','Email','email','autocomplete="email" autocapitalize="off"')}<label>Last 4 digits of the phone on your registration</label>${inp('cf_last4','Last 4 digits','tel','inputmode="numeric" maxlength="4" style="margin-top:4px"')}
       <div class="btns"><button class="btn pri" data-act="cmlogin">Sign in</button></div>${CM.err&&!CM.req?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>
     <div class="card cform">${CM.req?`<h2>Ask to join</h2><div class="sm mut">Parents whose phone matches a registration get in right away. Everyone else is approved by the Tour Director.</div>
       ${inp('cf_rfirst','First name')}${inp('cf_rlast','Last name')}${inp('cf_remail','Email','email','autocapitalize="off"')}${inp('cf_rphone','Mobile phone','tel','inputmode="tel"')}
-      <select id="cf_rrole" data-cf="1"><option value="parent"${val('cf_rrole')!=='coach'?' selected':''}>I’m a parent</option><option value="coach"${val('cf_rrole')==='coach'?' selected':''}>I’m a coach</option></select>
       ${inp('cf_rplayers','Your player(s) or team name')}
       <div class="btns"><button class="btn pri" data-act="cmreq">Send request</button><button class="btn" data-act="cmreqtog">Cancel</button></div>${CM.err&&CM.req?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}`
-      :`<div class="row"><div class="sp"><b>Not on the list?</b><div class="sm mut">Parents who registered with their player’s email, and coaches.</div></div><button class="btn" data-act="cmreqtog">Ask to join</button></div>`}</div>`}
+      :`<div class="row"><div class="sp"><b>Not on the list?</b><div class="sm mut">For parents who registered with their player’s email.</div></div><button class="btn" data-act="cmreqtog">Ask to join</button></div>`}</div>`}
   function nameHTML(){return`<div class="card cform"><h2>Welcome! What’s your name?</h2><div class="sm mut">Shown on your posts as first name and last initial, e.g. “Jenny S. · Parent (18U)”.</div>
     ${inp('cf_first','First name')}${inp('cf_last','Last name')}<div class="btns"><button class="btn pri" data-act="cmname">Save</button></div>${CM.err?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>`}
   function memRow(m){const tname2=ids=>(ids||[]).map(id=>tname(id)).filter(Boolean).join('; ');
@@ -107,9 +108,9 @@
     const row=memRow;
     const teams=(C().teams||[]).slice().sort((x,y)=>(x.div||'').localeCompare(y.div||'')||x.name.localeCompare(y.name));
     let h=`<div class="card"><h2>Waiting for approval (${pend.length})</h2>${pend.length?pend.map(row).join(''):'<div class="sm mut">No requests right now.</div>'}</div>`;
-    h+=`<div class="card cform"><h2>${val('cf_mid')?'Edit member':'Add &amp; approve someone'}</h2><div class="sm mut">For a parent, coach or staff member you know. They sign in with this email and the last 4 digits of this phone.</div>
+    h+=`<div class="card cform"><h2>${val('cf_mid')?'Edit member':'Add &amp; approve someone'}</h2><div class="sm mut">For a parent or staff member you know. They sign in with this email and the last 4 digits of this phone.</div>
       ${inp('cf_mfirst','First name')}${inp('cf_mlast','Last name')}${inp('cf_memail','Email','email','autocapitalize="off"')}${inp('cf_mphone','Mobile phone','tel')}
-      <select id="cf_mrole" data-cf="1">${['parent','coach','staff'].map(r=>`<option value="${r}"${(val('cf_mrole')||'parent')===r?' selected':''}>${r==='staff'?'p1440 staff (can post memos, hide posts)':r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select>
+      <select id="cf_mrole" data-cf="1">${['parent','staff'].map(r=>`<option value="${r}"${(val('cf_mrole')||'parent')===r?' selected':''}>${r==='staff'?'p1440 staff (can post memos, hide posts)':r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select>
       <select id="cf_mteam" data-cf="1"><option value="">Their player’s team (optional)…</option>${teams.map(t=>`<option value="${esc(t.id)}"${val('cf_mteam')===t.id?' selected':''}>${esc((t.div||'')+' · '+t.name)}</option>`).join('')}</select>
       ${inp('cf_mplayers','Player name(s) or note (optional)')}
       <div class="btns"><button class="btn pri" data-act="cmadd">${val('cf_mid')?'Save':'Add &amp; approve'}</button>${val('cf_mid')?'<button class="btn" data-act="cmeditx">Cancel</button>':''}</div>${CM.err?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>`;
@@ -119,7 +120,7 @@
     h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
       <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
     return h}
-  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="cmh"><h1>📱 p1440 APP</h1><div class="sub">${esc(C().name||'p1440 Futures Tour')} · parents, coaches &amp; p1440 staff</div>`;
+  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="apbar"><span class="an">📱 p1440 APP</span><span class="sp"></span><button class="al" data-act="go" data-v="home">p1440 Live ↗</button></div><div class="cmh"><h1>${esc(C().name||'p1440 Futures Tour')}</h1><div class="sub">Tavares, FL · December 29–30, 2026 · for registered parents</div>`;
     if(me)h+=`<div class="sm" style="margin-top:6px">Signed in as <b>${esc(me.label)}</b> · <button class="clink" data-act="cmout">Sign out</button></div>`;
     else if(adm)h+=`<div class="sm" style="margin-top:6px">Admin view · posts you make are signed <b>p1440 Tour Director</b></div>`;
     h+='</div>';
@@ -131,7 +132,7 @@
   window.vComm=vComm;
   window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();const h=o.apply(this,arguments);
     if(S.div!=null&&divs().includes(S.div))return h;
-    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">Tour Director memos · where to eat, stay &amp; visit · coaches’ corner</div></span><span class="mut" style="font-size:22px">›</span></button>`;
+    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">For parents: Tour Director memos · where to eat, stay &amp; visit</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
 
   // ---------- nav ----------
@@ -142,7 +143,7 @@
     const tb=document.querySelector('#nav button[data-v="comm"]');const np=isAdmin()&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
     if(tb&&np&&!tb.querySelector('.cnt'))tb.insertAdjacentHTML('beforeend',`<span class="cnt">${np}</span>`);
     return r}})(renderNav);
-  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{drawBanner()}catch(e){}return r}})(render);
+  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{document.body.classList.toggle('appmode',S.view==='comm');drawBanner()}catch(e){}return r}})(render);
 
   // ---------- form fields survive re-renders ----------
   document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cf)return;if(t.id==='cf_mq'){CM.mq=t.value;const l=document.getElementById('cmmlist');if(l)l.innerHTML=memListHTML();return}
@@ -163,7 +164,7 @@
     cmlogin:async()=>{const e=val('cf_email').trim(),l=val('cf_last4').replace(/\D/g,'');if(!e||l.length!==4){fail(!e?'email':'nomatch');return}
       const r=await rpc('comm_login',{p_email:e,p_last4:l});if(!r.ok){fail(r.err);return}
       CM.tok=r.token;lss('p1440ctok',r.token);CM.me=r.me;clr('cf_last4');CM.err='';await loadFeed();done('Welcome to the p1440 APP')},
-    cmreq:async()=>{const a={p_email:val('cf_remail').trim(),p_first:val('cf_rfirst').trim(),p_last:val('cf_rlast').trim(),p_phone:val('cf_rphone'),p_role:val('cf_rrole')||'parent',p_players:val('cf_rplayers')};
+    cmreq:async()=>{const a={p_email:val('cf_remail').trim(),p_first:val('cf_rfirst').trim(),p_last:val('cf_rlast').trim(),p_phone:val('cf_rphone'),p_role:'parent',p_players:val('cf_rplayers')};
       const r=await rpc('comm_request',a);if(!r.ok){fail(r.err);return}
       if(r.status==='approved'){const ph=a.p_phone.replace(/\D/g,'');const l=await rpc('comm_login',{p_email:a.p_email,p_last4:ph.slice(-4)});
         if(l.ok){CM.tok=l.token;lss('p1440ctok',l.token);CM.me=l.me;CM.req=false;clr('cf_remail','cf_rfirst','cf_rlast','cf_rphone','cf_rplayers');await loadFeed();done('You’re in — welcome!');return}}
