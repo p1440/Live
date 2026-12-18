@@ -2,6 +2,10 @@
 //  Badges are earned by the team (both players share them) and are worked out live from the scores.
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
+//  Iron Pair (Dec 18): as soon as a team starts its 7th match (forfeits don't count).
+//  Pool Champ (Dec 18): won a Round 1 or Round 2 pool (×2 if both).
+//  Clean Sweep (Dec 18): every match won in straight sets (×N).
+//  Underdog (Dec 18): automatic for the lower seed in any playoff matchup, win or lose.
 //  Admin Awards tab: nominations (hide any), All-Tournament picks. (Removed Dec 18: Weather Schmeather, Work Crew, Power Pool Champ, Final Four.)
 //  Scorekeeper badges (Dec 18): Ace, Skyball 🚀, Monster Block, Nectar, Gator, Ninja 🥷 (dig), Boom 💥 (kill), Hang Loose 🤙🏼 (good sport); 2 rows of 4. Buttons under each team's score (always shown to staff); each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
@@ -61,9 +65,9 @@
   const CAT=[
     ['giant','🗡️','Giant Slayer','big','Beat a team with a higher TruVolley rating'],
     ['upset','🤯','Upset of the Day','big','Biggest TruVolley upset in the division that day'],
-    ['underdog','🐶','Underdog','big','Lower seed wins its first playoff match'],
+    ['underdog','🐶','Underdog','big','Lower seed facing a higher seed in the playoffs'],
     ['perfect','🔥','Perfect Day','court','Won every Day 1 match'],
-    ['sweep','🧹','Clean Sweep','court','Won every Day 1 match in straight sets'],
+    ['sweep','🧹','Clean Sweep','court','Won a match in straight sets (sets 1 and 2)'],
     ['bounce','🔄','Bounce Back','court','Lost every Round 1 match, then won every Round 2 match'],
     ['comeback','💪','Comeback','court','Lost the first set, won the match'],
     ['clutch','🎯','Clutch','court','Won a deciding 3rd set'],
@@ -77,10 +81,10 @@
     ['ninja','🥷','Ninja','fun','Great dig · awarded by the scorekeeper'],
     ['boom','💥','Boom','fun','Great kill · awarded by the scorekeeper'],
     ['loose','🤙🏼','Hang Loose','fun','Good sport · awarded by the scorekeeper'],
-    ['pool','👑','Pool Champ','court','Won your Round 1 pool'],
+    ['pool','👑','Pool Champ','court','Won your pool in Round 1 or Round 2'],
     ['podium','🏆','Podium','big','Top 3 in the top playoff bracket'],
     ['champs','🏆','Bracket Champs','big','Won a playoff bracket'],
-    ['iron','🦾','Iron Pair','court','Played 7 or more matches'],
+    ['iron','🦾','Iron Pair','court','Played a 7th match this weekend (4 on Day 1 + 3 on Day 2)'],
     ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
     ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
   const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
@@ -110,28 +114,29 @@
         const key=(mi.p.div||'')+'|'+poolDay(mi.p);const gap=tl-tw;if(!upsets[key]||gap>upsets[key].gap+1e-9)upsets[key]={gap,list:[[W,vs,mi]]};else if(Math.abs(gap-upsets[key].gap)<1e-9)upsets[key].list.push([W,vs,mi])}
       const s1=setWinner(sets[0]||[0,0],0);if(s1&&s1!==ws)add(W,'comeback',vs);
       if(t.A+t.B===3)add(W,'clutch',vs);
+      if(t.A+t.B===2)add(W,'sweep',vs);
       for(let i=0;i<t.A+t.B;i++){const s=sets[i]||[0,0];const k=ws==='A'?0:1;if(setWinner(s,i)===ws&&s[k]>setTarget(i)){add(W,'ot',`Won set ${i+1} ${s[k]}-${s[1-k]} vs ${short(L)} · ${where(mi)}`);break}}});
     Object.values(upsets).forEach(u=>u.list.forEach(([W,vs,mi])=>add(W,'upset',`Day ${poolDay(mi.p)}: beat a team rated ${u.gap.toFixed(2)} higher ${vs}`)));
     // per-team records
     teams.forEach(id=>{const mine=AM.filter(mi=>mi.a===id||mi.b===id);const won=mi=>{const t=tally(mi.m);return t.winner===sideOf(mi,id)};
       const d1=mine.filter(mi=>poolDay(mi.p)===1);const d1f=d1.filter(mi=>mi.st==='final');
-      if(d1.length>=2){const allWon=d1f.every(won);const straight=d1f.every(mi=>won(mi)&&(mi.m.forfeit||(()=>{const t=tally(mi.m);return t.A+t.B===2})()));
-        if(d1f.length===d1.length){if(allWon)add(id,'perfect',`${d1.length}-0 on Day 1`);if(allWon&&straight)add(id,'sweep',`${d1.length}-0 on Day 1, no sets lost`)}
-        else if(d1f.length&&allWon){pend(id,'perfect',`${d1f.length}-0 so far · win the rest of Day 1`);if(straight)pend(id,'sweep',`No sets lost so far · keep it up`)}}
+      if(d1.length>=2){const allWon=d1f.every(won);
+        if(d1f.length===d1.length){if(allWon)add(id,'perfect',`${d1.length}-0 on Day 1`)}
+        else if(d1f.length&&allWon)pend(id,'perfect',`${d1f.length}-0 so far · win the rest of Day 1`)}
       const r1=mine.filter(mi=>(mi.p.round||1)===1&&!isBr(mi.p)),r2=mine.filter(mi=>(mi.p.round||1)===2&&!isBr(mi.p));
       if(r1.length>=2&&r2.length>=2&&r1.every(mi=>mi.st==='final'&&!won(mi))){if(r2.every(mi=>mi.st==='final'&&won(mi)))add(id,'bounce',`0-${r1.length} in Round 1, ${r2.length}-0 in Round 2`);else if(r2.every(mi=>mi.st!=='final'||won(mi)))pend(id,'bounce','0-'+r1.length+' in Round 1 · win every Round 2 match')}
-      const played=mine.filter(mi=>mi.st==='final').length;if(played>=7)add(id,'iron',`${played} matches played`)});
+      const pl=mine.filter(mi=>(mi.st==='final'||mi.st==='live')&&!(mi.m&&mi.m.forfeit)&&!mi.wdv).length;
+      if(pl>=7)add(id,'iron',`${pl} matches played this weekend`);else if(pl===6&&mine.some(mi=>mi.st==='up'))pend(id,'iron','6 played · your 7th match earns it')});
     // pool champs
     P().forEach(p=>{if(isBr(p)||isCons(p))return;const st=standings(p);if(!st.complete||!st.rows[0])return;const r=p.round||1;
-      if(r===1)add(st.rows[0].id,'pool',p.name)});
+      if(r===1||r===2)add(st.rows[0].id,'pool',(r===2?'Round 2 · ':'Round 1 · ')+p.name)});
     // playoffs: underdog, podium, champs
     const seedOf=(p,id)=>{for(let i=0;i<psize(p);i++)if(slotTeam(p,i)===id)return i+1;return null};
     const tops={};P().forEach(p=>{if(isBr(p)&&!isCons(p)&&!(p.div in tops))tops[p.div]=p.id});
-    P().forEach(p=>{if(!isBr(p)||isCons(p))return;const bm=AM.filter(mi=>mi.p.id===p.id);const first={};
-      bm.forEach(mi=>{[mi.a,mi.b].forEach(id=>{if(id&&!(id in first))first[id]=mi})});
-      Object.entries(first).forEach(([id,mi])=>{const opp=mi.a===id?mi.b:mi.a;if(!opp)return;const s=seedOf(p,id),o=seedOf(p,opp);if(!s||!o||s<=o)return;
-        if(mi.st==='final'){const t=tally(mi.m);if(t.winner===sideOf(mi,id)&&!mi.m.forfeit)add(id,'underdog',`#${s} seed beat #${o} seed · ${where(mi)}`)}
-        else pend(id,'underdog',`Beat the #${o} seed in ${mi.d.lab} to earn it`)});
+    // underdog: the lower seed in any playoff match (incl. consolation) earns it as soon as the matchup is set; no win needed
+    P().forEach(p=>{if(!isBr(p))return;AM.filter(mi=>mi.p.id===p.id&&mi.a&&mi.b).forEach(mi=>{const sa=seedOf(p,mi.a),sb=seedOf(p,mi.b);if(!sa||!sb||sa===sb)return;
+      const lo=sa>sb?mi.a:mi.b,ls=Math.max(sa,sb),hs=Math.min(sa,sb);add(lo,'underdog',`#${ls} seed vs #${hs} seed · ${shortName(p)} · ${mi.d.lab||'M'+mi.n}`)})});
+    P().forEach(p=>{if(!isBr(p)||isCons(p))return;const bm=AM.filter(mi=>mi.p.id===p.id);
       const fin=bm.find(mi=>(mi.d.lab||'')==='Final');const top=tops[p.div]===p.id;
       if(fin&&fin.st==='final'){const t=tally(fin.m);const W=t.winner==='A'?fin.a:fin.b,L=t.winner==='A'?fin.b:fin.a;
         if(top){add(W,'podium','1st · '+p.name,{place:1});add(L,'podium','2nd · '+p.name,{place:2});
@@ -169,7 +174,7 @@
   function badgesCard(id){const B=allBadges()[id]||{earned:{},pend:{}};const E=B.earned,PD=B.pend;
     const earned=CAT.filter(c=>E[c[0]]),pending=CAT.filter(c=>!E[c[0]]&&PD[c[0]]),locked=CAT.filter(c=>!E[c[0]]&&!PD[c[0]]);
     const podName=e=>e.place===1?'1st Place':e.place===2?'2nd Place':'3rd Place';const podIcon=e=>e.place===1?'🥇':e.place===2?'🥈':'🥉';
-    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(['perfect','sweep','iron','pool','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
+    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(['perfect','iron','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
       pending.map(c=>medal(c[0],'pend')).join('')+(BG.all?locked.map(c=>medal(c[0],'lock')).join(''):'');
     let det='';const k=BG.sel;if(k&&CATK[k]){const c=CATK[k];const e=E[k];const pt=PD[k];
       det=`<div class="bdet"><b>${c[1]} ${esc(c[2])}</b> <span class="mut">· ${esc(c[4])}</span>${e?`<ul>${e.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:pt?`<div style="margin-top:4px;color:var(--deep);font-weight:700">In reach: ${esc(pt)}</div>`:'<div class="mut" style="margin-top:4px">Not earned yet.</div>'}</div>`}
