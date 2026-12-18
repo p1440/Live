@@ -5,6 +5,7 @@
 //  Landing: a short welcome, then a dropdown whose first (default) choice is the 💬 General board for all parents (partners, carpools, questions),
 //  followed by the events (Tavares + upcoming). Per event: 📣 Memos (Tour Director; the Live event's memos also show as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit.
 //  Admin: Members tab (approve requests, add/approve someone by hand, decline/block), reports, post memos, hide/pin.
+//  📊 Insights tab (admin): opens per event, views per page (event + topic), time on each page, link taps, posts, likes. Totals only.
 (function(){
   if(window.OV)return;
   const SB=window.SB2||(window.supabase&&typeof SUPABASE_URL!=='undefined'?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null);
@@ -50,6 +51,8 @@
    '.cmev{width:100%;font-size:16px;font-weight:800;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;margin:2px 0 6px}.cmev:focus{outline:2px solid var(--teal)}'+
    '.cmwel{font-size:15px;line-height:1.45;color:var(--ink);margin:2px 0 10px}.cmwel b{font-size:20px;display:block;letter-spacing:-.3px;margin-bottom:3px}'+
    '.cmevl{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}'+
+   '.cmst{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.cmst div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.cmst b{display:block;font-size:22px;color:var(--ink)}.cmst span{font-size:12px;color:var(--mut)}'+
+   '.cmtb{width:100%;border-collapse:collapse;font-size:13.5px}.cmtb th{text-align:right;font-size:11px;color:var(--mut);font-weight:800;text-transform:uppercase;padding:4px 4px}.cmtb th:first-child,.cmtb td:first-child{text-align:left}.cmtb td{text-align:right;padding:7px 4px;border-top:1px solid var(--line)}.cmtb tr.sec td{background:#f6f8f9;font-weight:800}'+
    'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}';
   document.head.appendChild(st);
 
@@ -131,6 +134,26 @@
     h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
       <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
     return h}
+  // ---------- 📊 Insights (admin) ----------
+  const RANGES=[['today','Today'],['event','Dec 29–30'],['all','All time']];
+  const fmtS=s=>{s=Math.round(s||0);if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m '+(s%60)+'s';return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'};
+  const evName=id=>id==='general'?'💬 General board':((EVENTS().find(e=>e.id===id)||{}).name||id);
+  const TOPN={memo:'📣 Memos',eat:'🍽 Eat',stay:'🏨 Stay',visit:'🌴 Visit',board:'💬 Board','sign-in':'🔑 Sign-in screen'};
+  async function loadStats(){const r=CM.sr||'all';const f=r==='today'?new Date(new Date().setHours(0,0,0,0)).toISOString():r==='event'?'2026-12-29T05:00:00Z':null;const t=r==='event'?'2026-12-31T05:00:00Z':null;
+    const d=await rpc('comm_admin_stats',{p_code:adminCode(),p_from:f,p_to:t});if(d.ok)CM.st=d;else CM.st={err:1}}
+  function insightsHTML(){const d=CM.st;let h=`<div class="cmtabs" style="margin-top:0">${RANGES.map(([k,l])=>`<button class="${(CM.sr||'all')===k?'on':''}" data-act="cmsr" data-r="${k}">${l}</button>`).join('')}<button data-act="cmsr" data-r="${CM.sr||'all'}">↻</button></div>`;
+    if(!d)return h+'<div class="mut sm">Loading…</div>';if(d.err)return h+'<div class="warnline">Couldn’t load — unlock Admin again.</div>';
+    const T=d.totals||{};const ppl=T.people||0;
+    h+=`<div class="cmst"><div><b>${ppl}</b><span>People (${T.signed||0} signed in)</span></div><div><b>${T.opens||0}</b><span>App opens</span></div>
+      <div><b>${fmtS(T.secs)}</b><span>Total time in the app</span></div><div><b>${fmtS(ppl?T.secs/ppl:0)}</b><span>Average per person</span></div>
+      <div><b>${T.links||0}</b><span>Links tapped</span></div><div><b>${(T.posts||0)} · ${(T.likes||0)}</b><span>Posts · 👍 likes</span></div></div>`;
+    const E=d.events||[];
+    h+=`<div class="card"><h2>Clicks per event</h2>${E.length?`<table class="cmtb"><tr><th>Event</th><th>Opened</th><th>People</th><th>Time</th></tr>${E.map(r=>`<tr><td>${esc(evName(r.e))}</td><td>${r.picks}</td><td>${r.people}</td><td>${fmtS(r.secs)}</td></tr>`).join('')}</table>`:'<div class="sm mut">Nothing yet.</div>'}</div>`;
+    const P=d.pages||[];const byE={};P.forEach(r=>{(byE[r.e]=byE[r.e]||[]).push(r)});
+    h+=`<div class="card"><h2>Clicks &amp; minutes per page</h2>${P.length?`<table class="cmtb"><tr><th>Page</th><th>Views</th><th>People</th><th>Time</th><th>Avg</th><th>Links</th></tr>${Object.keys(byE).map(e=>`<tr class="sec"><td colspan="6">${esc(evName(e))}</td></tr>`+byE[e].map(r=>`<tr><td>${esc(TOPN[r.t]||r.t)}</td><td>${r.views}</td><td>${r.people}</td><td>${fmtS(r.secs)}</td><td>${r.views?fmtS(r.secs/r.views):'–'}</td><td>${r.links}</td></tr>`).join('')).join('')}</table>
+      <div class="sm mut" style="margin-top:8px">Time counts only while the page is on screen and the phone is in use (pauses after 5 idle minutes). Admin views aren’t counted.</div>`:'<div class="sm mut">Nothing yet.</div>'}</div>`;
+    const D=d.days||[];if(D.length>1)h+=`<div class="card"><h2>By day</h2><table class="cmtb"><tr><th>Day</th><th>People</th><th>Time</th></tr>${D.map(r=>`<tr><td>${esc(new Date(r.d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))}</td><td>${r.people}</td><td>${fmtS(r.secs)}</td></tr>`).join('')}</table></div>`;
+    return h}
   function vComm(){const adm=isAdmin();const me=CM.me;const E=EVENTS();const gen=CM.ev==='general';const ev=gen?null:(E.find(e=>e.id===CM.ev)||E[0]);
     let h=`<div class="apbar"><span class="an">📱 p1440 APP</span><span class="sp"></span><button class="al" data-act="go" data-v="home">p1440 Live ↗</button></div><div class="cmh">
       <div class="cmwel"><b>Welcome, p1440 parents</b>Select your event for Tour Director memos and where to eat, stay &amp; visit — or stay on the General board to connect with other parents.</div>
@@ -143,11 +166,12 @@
     if(!me&&!adm)return h+(gen?'':memosPublicHTML())+loginHTML();
     if(me&&me.needName)return h+nameHTML();
     const pend=adm&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
-    const memTab=adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button>`:'';
-    if(gen){if(adm)h+=`<div class="cmtabs"><button class="${CM.tab!=='members'?'on':''}" data-act="cmtab" data-t="memo">💬 Board</button>${memTab}</div>`;else h+='<div style="height:12px"></div>';
-      return h+(adm&&CM.tab==='members'?membersHTML():boardHTML('general'))}
+    const memTab=adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button><button class="${CM.tab==='insights'?'on':''}" data-act="cmtab" data-t="insights">📊 Insights</button>`:'';
+    const admView=()=>CM.tab==='members'?membersHTML():insightsHTML();
+    if(gen){if(adm)h+=`<div class="cmtabs"><button class="${CM.tab!=='members'&&CM.tab!=='insights'?'on':''}" data-act="cmtab" data-t="memo">💬 Board</button>${memTab}</div>`;else h+='<div style="height:12px"></div>';
+      return h+(adm&&(CM.tab==='members'||CM.tab==='insights')?admView():boardHTML('general'))}
     h+=`<div class="cmtabs">${Object.keys(SEC).map(k=>`<button class="${CM.tab===k?'on':''}" data-act="cmtab" data-t="${k}">${SEC[k][0]} ${SEC[k][1]}</button>`).join('')}${memTab}</div>`;
-    return h+(CM.tab==='members'?membersHTML():boardHTML())}
+    return h+(adm&&(CM.tab==='members'||CM.tab==='insights')?admView():boardHTML())}
   window.vComm=vComm;
   window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();let h=o.apply(this,arguments);
     if(S.div!=null&&divs().includes(S.div))return h;
@@ -161,7 +185,27 @@
     const tb=document.querySelector('#nav button[data-v="comm"]');const np=isAdmin()&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
     if(tb&&np&&!tb.querySelector('.cnt'))tb.insertAdjacentHTML('beforeend',`<span class="cnt">${np}</span>`);
     return r}})(renderNav);
-  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{document.body.classList.toggle('appmode',S.view==='comm');drawBanner()}catch(e){}return r}})(render);
+  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{document.body.classList.toggle('appmode',S.view==='comm');drawBanner();tpage()}catch(e){}return r}})(render);
+
+  // ---------- insights tracking: totals only, sent in small batches; kept on the phone until sent ----------
+  const TQ=(()=>{try{return JSON.parse(localStorage.getItem('p1440cq'))||[]}catch(e){return[]}})();
+  const tsave=()=>lss('p1440cq',JSON.stringify(TQ.slice(-300)));
+  function tpush(k,e,t,s){if(isAdmin())return;const x={k};if(e)x.e=e;if(t)x.t=t;if(s)x.s=s;TQ.push(x);if(TQ.length>300)TQ.splice(0,TQ.length-300);tsave()}
+  let tbusy=false,curK=null,since=Date.now(),lastAct=Date.now();const acc={};
+  const pkey=()=>{if(S.view!=='comm'||isAdmin())return null;if(!CM.me||CM.me.needName)return[CM.ev,'sign-in'];return[CM.ev,CM.ev==='general'?'board':CM.tab]};
+  function accrue(force){const n=Date.now();const s=Math.min(Math.round((n-since)/1000),60);since=n;
+    if(!curK||s<=0)return;if(!force&&document.visibilityState==='hidden')return;if(n-lastAct>5*60e3)return;
+    const k=curK[0]+'|'+curK[1];acc[k]=(acc[k]||0)+s}
+  function tpage(){const k=pkey();if(k&&curK&&k[0]===curK[0]&&k[1]===curK[1])return;if(!k&&!curK)return;
+    accrue();if(k){if(!curK)tpush('open');if(!curK||curK[0]!==k[0])tpush('event',k[0]);tpush('topic',k[0],k[1])}curK=k;since=Date.now()}
+  async function tflush(){Object.keys(acc).forEach(k=>{const[e,t]=k.split('|');tpush('time',e,t,acc[k]);delete acc[k]});
+    if(tbusy||!TQ.length)return;tbusy=true;const batch=TQ.slice(0,40);
+    try{const r=await SB.rpc('comm_track',{p_visitor:visitorId(),p_token:CM.tok||null,p_items:batch});if(!r.error){TQ.splice(0,batch.length);tsave()}}catch(e){}tbusy=false}
+  ['pointerdown','keydown','scroll','touchstart'].forEach(n=>addEventListener(n,()=>{lastAct=Date.now()},{passive:true,capture:true}));
+  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.cpost .ct a');if(a&&curK)tpush('link',curK[0],curK[1])},true);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){accrue(true);tflush()}else{since=Date.now();lastAct=Date.now()}});
+  addEventListener('pagehide',()=>{accrue(true);tflush()});
+  setInterval(()=>{accrue();tflush()},30000);setTimeout(tflush,4000);
 
   // ---------- form fields survive re-renders ----------
   document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cf)return;if(t.id==='cf_mq'){CM.mq=t.value;const l=document.getElementById('cmmlist');if(l)l.innerHTML=memListHTML();return}
@@ -176,7 +220,8 @@
   Object.assign(A,{
     cmopen:()=>{CM.ev=EV();CM.tab='memo';CM.posts=null;lss('p1440cev',CM.ev);A.go({v:'comm'})},
     cmdis:d=>{const L=(lsg('p1440cdis')||'').split(',').filter(Boolean);L.push(d.id);lss('p1440cdis',L.slice(-50).join(','));const b=document.getElementById('cmban');if(b)b.remove()},
-    cmtab:d=>{CM.tab=d.t;CM.form=null;CM.err='';render();if(d.t==='members')loadAdm().then(render)},
+    cmtab:d=>{CM.tab=d.t;CM.form=null;CM.err='';render();if(d.t==='members')loadAdm().then(render);if(d.t==='insights')loadStats().then(render)},
+    cmsr:d=>{CM.sr=d.r;CM.st=null;render();loadStats().then(render)},
     cmtopic:d=>{CM.topic=d.t;render()},
     cmform:d=>{CM.form=d.s||null;CM.err='';if(!d.s)clr('cf_title','cf_body','cf_url','cf_topic','cf_pin');render();if(d.s)setTimeout(()=>{const i=document.getElementById('cf_title');if(i)i.focus()},50)},
     cmreqtog:()=>{CM.req=!CM.req;CM.err='';render()},
@@ -193,9 +238,9 @@
     cmsend:async d=>{if(CM.busy)return;CM.busy=true;try{const sec=d.s;const a={p_event:CM.ev,p_section:sec,p_title:val('cf_title'),p_body:val('cf_body'),p_url:val('cf_url'),p_topic:val('cf_topic')||null};
       const r=isAdmin()&&!CM.me?await rpc('comm_admin_post',{p_code:adminCode(),...a,p_pinned:!!val('cf_pin')}):await rpc('comm_post',{p_token:CM.tok,...a});
       if(!r.ok){fail(r.err==='denied'?'role':r.err);return}
-      clr('cf_title','cf_body','cf_url','cf_topic','cf_pin');CM.form=null;await Promise.all([loadFeed(),loadMemos()]);done(sec==='memo'?'Memo posted — it shows as a banner for everyone':'Posted')}finally{CM.busy=false}},
+      clr('cf_title','cf_body','cf_url','cf_topic','cf_pin');CM.form=null;tpush('post',sec==='general'?'general':CM.ev,sec==='general'?'board':sec);await Promise.all([loadFeed(),loadMemos()]);done(sec==='memo'?'Memo posted — it shows as a banner for everyone':'Posted')}finally{CM.busy=false}},
     cmlike:async d=>{const p=(CM.posts||[]).find(x=>String(x.id)===String(d.id));if(!p)return;p.liked=!p.liked;p.likes=(p.likes||0)+(p.liked?1:-1);render();
-      const r=await rpc('comm_like',{p_token:CM.tok,p_id:+d.id});if(r.ok){p.liked=r.liked;p.likes=r.likes;render()}},
+      const r=await rpc('comm_like',{p_token:CM.tok,p_id:+d.id});if(r.ok){p.liked=r.liked;p.likes=r.likes;if(r.liked&&curK)tpush('like',curK[0],curK[1]);render()}},
     cmreport:async d=>{const why=window.prompt('What’s wrong with this post? (optional)','');if(why===null)return;const r=await rpc('comm_report',{p_token:CM.tok,p_id:+d.id,p_reason:why});toast(r.ok?'Thanks — the Tour Director will take a look':'Couldn’t send — try again')},
     cmdel:async d=>{if(!window.confirm('Delete this post?'))return;const r=isAdmin()&&!CM.me?await rpc('comm_admin_postset',{p_code:adminCode(),p_id:+d.id,p_action:'delete'}):await rpc('comm_delete',{p_token:CM.tok,p_id:+d.id});
       if(r.ok){await Promise.all([loadFeed(),loadMemos()]);done('Deleted')}else toast('Couldn’t delete')},
