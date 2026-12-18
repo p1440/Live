@@ -2,7 +2,7 @@
 //  Badges are earned by the team (both players share them) and are worked out live from the scores.
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
-//  Admin Awards tab: weather badges per day, nominations (hide any), All-Tournament picks.
+//  Admin Awards tab: nominations (hide any), All-Tournament picks. (Weather Schmeather removed Dec 18.)
 //  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score; each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 (function(){
@@ -16,7 +16,7 @@
   const softRender=()=>{if(typeof typing==='function'&&typing())return;render()};
 
   // ---------- badge catalog ----------
-  // tone: court (teal) · big (gold) · char (purple) · wx (sky)
+  // tone: court (teal) · big (gold) · char (purple) · fun (peach, scorekeeper)
   const CAT=[
     ['giant','🗡️','Giant Slayer','big','Beat a team with a higher TruVolley rating'],
     ['upset','💥','Upset of the Day','big','Biggest TruVolley upset in the division that day'],
@@ -40,12 +40,10 @@
     ['champs','🏆','Bracket Champs','big','Won a playoff bracket'],
     ['iron','🦾','Iron Pair','court','Played 7 or more matches'],
     ['work','🦺','Work Crew','court','Refereed every assigned match'],
-    ['wx','🌦️','Weather Schmeather','wx','Played through the weather'],
     ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
     ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
   const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
   const FUN=['ace','sky','block','nectar','gator'];
-  const WX={rain:['🌧️','Rain'],wind:['💨','Wind'],heat:['🥵','Heat'],cold:['🥶','Cold']};
   const tv=id=>{const t=(C().teams||[]).find(x=>x.id===id);const v=t?parseFloat(t.tv):NaN;return isFinite(v)?v:null};
   const short=id=>(tname(id)||'').split(' / ').map(n=>n.trim().split(/\s+/).pop()).join(' / ');
   const isCons=p=>!!p.of;
@@ -99,8 +97,6 @@
         if(top){add(W,'podium','1st · '+p.name,{place:1});add(L,'podium','2nd · '+p.name,{place:2});
           bm.filter(mi=>/^Semifinal/.test(mi.d.lab||'')&&mi.st==='final').forEach(mi=>{const t2=tally(mi.m);add(t2.winner==='A'?mi.b:mi.a,'podium','3rd · '+p.name,{place:3})})}
         else add(W,'champs',p.name)}});
-    // weather (Tour Director turns it on per day)
-    const wx=C().wx||{};Object.entries(wx).forEach(([dy,list])=>{(list||[]).forEach(w=>{if(!WX[w])return;teams.forEach(id=>{if(AM.some(mi=>(mi.a===id||mi.b===id)&&mi.st==='final'&&String(poolDay(mi.p))===String(dy)))add(id,'wx',`${WX[w][0]} ${WX[w][1]} · Day ${dy}`,{icons:(((B[id]||{}).earned||{}).wx||{icons:''}).icons+WX[w][0]})})})});
     // nominations + All-Tournament Team
     BG.noms.forEach(n=>add(n.team,'nominee',(n.player?n.player+': ':'')+'“'+n.reason+'”'));
     (C().allTour||[]).forEach(x=>add(x.id||x,'allteam',x.player?x.player:'Whole team'));
@@ -127,7 +123,7 @@
   function badgesCard(id){const B=allBadges()[id]||{earned:{},pend:{}};const E=B.earned,PD=B.pend;
     const earned=CAT.filter(c=>E[c[0]]),pending=CAT.filter(c=>!E[c[0]]&&PD[c[0]]),locked=CAT.filter(c=>!E[c[0]]&&!PD[c[0]]);
     const podName=e=>e.place===1?'1st Place':e.place===2?'2nd Place':'3rd Place';const podIcon=e=>e.place===1?'🥇':e.place===2?'🥈':'🥉';
-    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(c[0]==='wx'&&e.icons)x.icon=e.icons.slice(0,4);if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
+    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;if(FUN.includes(c[0]))x.n=e.cnt||1;return medal(c[0],'',x)}).join('')+
       pending.map(c=>medal(c[0],'pend')).join('')+(BG.all?locked.map(c=>medal(c[0],'lock')).join(''):'');
     let det='';const k=BG.sel;if(k&&CATK[k]){const c=CATK[k];const e=E[k];const pt=PD[k];
       det=`<div class="bdet"><b>${c[1]} ${esc(c[2])}</b> <span class="mut">· ${esc(c[4])}</span>${e?`<ul>${e.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:pt?`<div style="margin-top:4px;color:var(--deep);font-weight:700">In reach: ${esc(pt)}</div>`:'<div class="mut" style="margin-top:4px">Not earned yet.</div>'}</div>`}
@@ -172,8 +168,7 @@
   // ---------- admin: Awards tab ----------
   if(!VIEWS.some(v=>v[0]==='badges')){const i=VIEWS.findIndex(v=>v[0]==='comm');VIEWS.splice(i>=0?i+1:1,0,['badges','Awards',1])}
   function vAwards(){if(!isAdmin())return'<div class="card mut">Admin only.</div>';const c=C();const wx=c.wx||{};const at=c.allTour||[];const atIds=at.map(x=>x.id||x);
-    let h=`<div class="card"><h2>🌦️ Weather Schmeather</h2><div class="legend" style="margin:-4px 0 8px">Turn on a condition for a day and every team that played that day earns the badge.</div>`+
-      days().map(dy=>`<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><b style="min-width:60px">Day ${dy}</b>${Object.entries(WX).map(([k,v])=>{const on=(wx[dy]||[]).includes(k);return`<button class="btn ${on?'pri':''}" data-act="awwx" data-d="${dy}" data-w="${k}">${v[0]} ${v[1]}</button>`}).join('')}</div>`).join('')+'</div>';
+    let h='';
     const N=BG.adm||[];const byTeam={};N.forEach(n=>{(byTeam[n.team]=byTeam[n.team]||[]).push(n)});
     h+=`<div class="card"><h2>🏅 All-Tournament Team</h2><div class="legend" style="margin:-4px 0 8px">Pick after Day 2 play. Selected teams get the gold badge and a banner on their page.</div>`;
     if(!BG.adm)h+='<div class="mut sm">Loading nominations…</div>';
@@ -199,7 +194,6 @@
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
     nomopen:d=>{if(!canScore())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
-    awwx:d=>{if(!isAdmin())return;const c=clone(C());c.wx=c.wx||{};const L=c.wx[d.d]||[];c.wx[d.d]=L.includes(d.w)?L.filter(x=>x!==d.w):[...L,d.w];if(!c.wx[d.d].length)delete c.wx[d.d];saveCfg(c)},
     awpick:d=>{if(!isAdmin())return;const c=clone(C());const L=c.allTour||[];const has=L.some(x=>(x.id||x)===d.id);c.allTour=has?L.filter(x=>(x.id||x)!==d.id):[...L,{id:d.id}];saveCfg(c);toast(has?'Removed from All-Tournament Team':tname(d.id)+' added to the All-Tournament Team')},
     awhide:async d=>{const r=await rpc('badge_nom_hide',{p_code:adminCode(),p_id:+d.id,p_hidden:d.h==='1'});if(!(r&&r.ok)){toast('Couldn’t update');return}await Promise.all([loadAdm(),loadNoms()]);memo.bdg=null;render()}
   });
