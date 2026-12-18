@@ -3,7 +3,7 @@
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
 //  Admin Awards tab: nominations (hide any), All-Tournament picks. (Weather Schmeather removed Dec 18.)
-//  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score; each tap adds one.
+//  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score (always shown to staff); each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
@@ -144,12 +144,13 @@
     const i=h.indexOf('<div class="card"><h2>Schedule</h2>');if(i<0)return h+card;const e=cardEnd(h,i);return h.slice(0,e)+card+h.slice(e)}})(vTeam);
 
   // ---------- match screen: staff nominate ----------
-  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b||mi.st==='up')return h;
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b)return h;
     // scorekeeper badge buttons under each team's +1 / − buttons
     const fun=(mi.m&&mi.m.fun)||{};
     ['A','B'].forEach(sd=>{const tid=sd==='A'?mi.a:mi.b;const f=fun[tid]||{};
       const row=`<div class="funrow">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">Ace · Sky · Block · Nectar · Gator</div>`;
       const re=new RegExp('(<button class="plus" data-act="pt" data-id="'+mi.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" data-side="'+sd+'"[^>]*>\\+1</button></div>)');h=h.replace(re,'$1'+row)});
+    if(mi.st==='up')return h;
     return h+`<div class="card"><h2>💜 All-Tournament nomination</h2><div class="legend" style="margin:-4px 0 8px">See great character? Nominate a team or one player. The reason shows on their team page.</div><div class="btns"><button class="btn" data-act="nomopen" data-id="${esc(mi.a)}" data-m="${esc(mi.id)}">${esc(short(mi.a))}</button><button class="btn" data-act="nomopen" data-id="${esc(mi.b)}" data-m="${esc(mi.id)}">${esc(short(mi.b))}</button></div></div>`}})(vScore);
   function nomSheet(){const f=BG.f;const id=f.team;const names=pnames(id);let d=document.getElementById('nomsheet');if(!d){d=document.createElement('div');d.id='nomsheet';document.body.appendChild(d)}
     d.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Nominate for All-Tournament</h3><div class="sm mut">For character: sportsmanship, encouragement, respect. The reason will show on the team page. The Tour Director picks the All-Tournament Team on Day 2.</div>
