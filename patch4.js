@@ -9,6 +9,7 @@
 //  Badge fix (Dec 18): "➖ Fix" next to the badge labels turns on minus mode for that team (red buttons); taps take one away; off after 20 s.
 //  Pool lock (Dec 18): admin locks a pool (pool play only) from the pool card; then only the admin code can change its scores
 //  (enforced on the server in save_match via event_config.locks). Unlock any time. Playoffs still fill in automatically.
+//  🎥 ✏️ (Dec 18): phones with the scorer code can add/edit any team's live link + jersey note; players/parents edit only their own team.
 //  "Switched" flips the two team boxes left/right on that phone so they match the court (also a manual flip button).
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
@@ -220,6 +221,11 @@
   window.poolCard=(function(o){return function(p){let h=o.apply(this,arguments);const b=lockBar(p);if(!b)return h;const i=h.indexOf('<div class="sub">');if(i<0)return h;const j=h.indexOf('</div>',i);return h.slice(0,j+6)+b+h.slice(j+6)}})(poolCard);
   window.vPools=(function(o){return function(){let h=o.apply(this,arguments);P().forEach(p=>{const b=lockBar(p);if(!b)return;const d=defs(p)[0];if(!d)return;const k=h.indexOf('data-act="open" data-id="'+mid(p,d.n)+'"');if(k<0)return;const r=h.lastIndexOf('<div class="mrow',k);if(r<0)return;h=h.slice(0,r)+b+h.slice(r)});return h}})(vPools);
   window.editMatch=(function(o){return function(id){const mi=findMatch(id);if(mi&&isLocked(mi.p)&&!isAdmin()){toast('🔒 '+shortName(mi.p)+' is locked. Ask the Tour Director to change a score.');return}return o.apply(this,arguments)}})(editMatch);
+
+  // ---------- 🎥 ✏️ for scorers ----------
+  // Players and parents still edit only their own team (team page). A phone with the scorer code (refs, work teams) can add or fix
+  // any team's live link and jersey note, e.g. on the score screen. Everyone, signed in or not, sees the links and notes.
+  window.canEditTeam=(function(o){return function(id){return o.apply(this,arguments)||(canScore()&&!!id&&!!lsg('p1440scode')&&(C().teams||[]).some(t=>t.id===id))}})(canEditTeam);
 
   // Undo bar label for scorekeeper badges (patch.js shows Undo for 15 s)
   if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}for(const tid of Object.keys((a||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=(((b||{}).fun||{})[tid]||{})[k]||0;if(y<x)return'➖ '+CATK[k][2]+' removed · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
