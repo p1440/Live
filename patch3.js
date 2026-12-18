@@ -291,3 +291,6 @@ window.consPairs=function(p){const k='cp:'+p.id;if(k in memo)return memo[k];memo
     for(let j=rem.length-1;j>=1;j--){const b=rem[j];const sub=solve(rem.filter((_,x)=>x!==0&&x!==j));const pc=cost(a,b);const c=[pc[0]+sub.c[0],pc[1]+sub.c[1],pc[2]+sub.c[2]];
       if(!best||better(c,best.c))best={c,pairs:[[a,b],...sub.pairs]}}return best};
   return memo[k]=solve(L).pairs};
+
+// Dec 18: badges + All-Tournament nominations live in patch4.js (kept separate so each file stays small).
+(function(){if(location.protocol.indexOf('http')!==0||window.__p4load)return;window.__p4load=1;var s=document.createElement('script');s.src='patch4.js?v='+Date.now();s.onload=function(){try{bump();renderNav();render()}catch(e){}};document.body.appendChild(s)})();
