@@ -6,6 +6,7 @@
 //  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score (always shown to staff); each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 //  Switch sides (Dec 18): scorer screen shows "🔄 Switch sides" every 7 total points in sets 1–2 and every 5 in set 3;
+//  Badge fix (Dec 18): "➖ Fix" next to the badge labels turns on minus mode for that team (red buttons); taps take one away; off after 20 s.
 //  "Switched" flips the two team boxes left/right on that phone so they match the court (also a manual flip button).
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
@@ -114,6 +115,7 @@
    '.bdg.fun .md{background:#faece7;border-color:#d85a30}'+
    '.swbar{display:flex;align-items:center;gap:10px;background:#f5b335;color:#0a202c;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:16px;animation:swp 1s ease-in-out infinite alternate}.swbar .sp{flex:1}.swbar button{border:0;background:#0a202c;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;font-size:15px}@keyframes swp{from{box-shadow:0 0 0 0 rgba(245,179,53,.0)}to{box-shadow:0 0 0 6px rgba(245,179,53,.35)}}'+
    '.swrow{display:flex;justify-content:center;margin:0 0 8px}.swrow button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;color:var(--deep)}.sb.flip .tp.a{order:2}.sb.flip .tp.b{order:1}'+
+   '.funrow.fix .funb{border-color:#b42318;background:#fde8e6}.funrow.fix .funb::after{content:"−";position:absolute;left:-5px;bottom:-5px;background:#b42318;color:#fff;border-radius:99px;font-size:11px;font-weight:900;width:15px;height:15px;line-height:15px;text-align:center}.fixb{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;color:#b42318}.fixb.on{background:#b42318;color:#fff;border-color:#b42318}'+
    '.funrow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
    '.bdg.on .md{outline:3px solid var(--teal);outline-offset:2px}.bdet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.bdet ul{margin:4px 0 0 16px;padding:0}'+
@@ -151,8 +153,8 @@
   window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b)return h;
     // scorekeeper badge buttons under each team's +1 / − buttons
     const fun=(mi.m&&mi.m.fun)||{};
-    ['A','B'].forEach(sd=>{const tid=sd==='A'?mi.a:mi.b;const f=fun[tid]||{};
-      const row=`<div class="funrow">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">Ace · Sky · Block · Nectar · Gator</div>`;
+    ['A','B'].forEach(sd=>{const tid=sd==='A'?mi.a:mi.b;const f=fun[tid]||{};const fx=FIXM[mi.id+'|'+tid];
+       const row=`<div class="funrow${fx?' fix':''}">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">${fx?'<b style="color:#b42318">Tap a badge to take one away</b>':'Ace · Sky · Block · Nectar · Gator'} · <button class="fixb${fx?' on':''}" data-act="funfix" data-id="${esc(mi.id)}" data-t="${esc(tid)}">${fx?'Done':'➖ Fix'}</button></div>`;
       const re=new RegExp('(<button class="plus" data-act="pt" data-id="'+mi.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" data-side="'+sd+'"[^>]*>\\+1</button></div>)');h=h.replace(re,'$1'+row)});
     // switch sides: flip the boxes to match the court, and a prompt every 7 points (sets 1–2) / 5 points (set 3)
     if(h.indexOf('<div class="sb">')>=0){const sw=swInfo(mi);let top='';
@@ -197,19 +199,25 @@
   window.editMatch=(function(o){return function(id,fn){return o.call(this,id,m=>{const r=fn(m);try{if(!m.t104&&Array.isArray(m.sets)){const i=m.sets.findIndex(s=>s&&((s[0]===10&&s[1]===4)||(s[0]===4&&s[1]===10)));if(i>=0)m.t104={set:i,at:now()}}}catch(e){}return r})}})(editMatch);
 
   // ---------- switch sides ----------
+  const FIXM={};const FIXT={};
   const SWFL=(()=>{try{return JSON.parse(localStorage.getItem('p1440flip'))||{}}catch(e){return{}}})();const SWACK={};let SWBUZZ='';
   const swSave=()=>{try{localStorage.setItem('p1440flip',JSON.stringify(SWFL))}catch(e){}};
   function swInfo(mi){const m=mi.m;if(!m||!Array.isArray(m.sets)||mi.st==='final')return null;const t=tally(m);const cur=Math.min(t.cur,2);const s=m.sets[cur]||[0,0];
     const tot=(+s[0]||0)+(+s[1]||0);const every=cur<2?7:5;if(!tot||tot%every||setWinner(s,cur))return null;return{cur,tot,key:mi.id+':'+cur+':'+tot}}
 
   // Undo bar label for scorekeeper badges (patch.js shows Undo for 15 s)
-  if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
+  if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}for(const tid of Object.keys((a||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=(((b||{}).fun||{})[tid]||{})[k]||0;if(y<x)return'➖ '+CATK[k][2]+' removed · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
 
   // ---------- actions ----------
   Object.assign(A,{
     swflip:d=>{SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
     swdone:d=>{SWACK[d.k]=1;SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
-    fun:d=>{if(!canScore())return;editMatch(d.id,m=>{m.fun=m.fun||{};const f=m.fun[d.t]=m.fun[d.t]||{};f[d.k]=(f[d.k]||0)+1})},
+    fun:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;
+      if(FIXM[fk]){clearTimeout(FIXT[fk]);FIXT[fk]=setTimeout(()=>{delete FIXM[fk];render()},20000);
+        const cur=((((findMatch(d.id)||{}).m||{}).fun||{})[d.t]||{})[d.k]||0;if(!cur){toast('No '+CATK[d.k][2]+' to take away');return}
+        editMatch(d.id,m=>{const f=((m.fun||{})[d.t])||{};f[d.k]=Math.max(0,(f[d.k]||0)-1);if(!f[d.k])delete f[d.k];if(m.fun&&m.fun[d.t]&&!Object.keys(m.fun[d.t]).length)delete m.fun[d.t]});return}
+      editMatch(d.id,m=>{m.fun=m.fun||{};const f=m.fun[d.t]=m.fun[d.t]||{};f[d.k]=(f[d.k]||0)+1})},
+    funfix:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;clearTimeout(FIXT[fk]);if(FIXM[fk])delete FIXM[fk];else{FIXM[fk]=1;FIXT[fk]=setTimeout(()=>{delete FIXM[fk];render()},20000)}render()},
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
     nomopen:d=>{if(!canScore())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
