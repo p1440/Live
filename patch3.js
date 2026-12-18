@@ -40,7 +40,7 @@
    '#cmban{display:flex;gap:10px;align-items:flex-start;background:#0e5a73;color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px;cursor:pointer}#cmban .t{font-weight:800}#cmban .s{font-size:13px;opacity:.9;margin-top:2px}#cmban .x{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:8px;padding:2px 9px;font-size:16px;line-height:1.4}'+
    '.cmhome{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;width:100%;text-align:left;color:var(--ink)}.cmhome .i{font-size:28px}.cmhome .t{font-weight:800;font-size:16px}.cmhome .s{font-size:12.5px;color:var(--mut);margin-top:2px}'+
    'body.appmode>header{display:none}.apbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#0e5a73;color:#fff;margin:-14px -14px 12px;padding:12px 14px}.apbar .an{font-weight:900;font-size:19px;letter-spacing:-.3px}.apbar .sp{flex:1}.apbar .al{border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:13px;white-space:nowrap}'+
-   'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}#cmnav{flex:none;border:1.5px solid #d8d0bd;background:#fff;border-radius:12px;padding:9px 11px;font-weight:800;font-size:14px;color:var(--deep);white-space:nowrap}';
+   'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}';
   document.head.appendChild(st);
 
   // ---------- data ----------
@@ -120,7 +120,7 @@
     h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
       <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
     return h}
-  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="apbar"><span class="an">📱 p1440 APP</span><span class="sp"></span><button class="al" data-act="go" data-v="home">p1440 Live ↗</button></div><div class="cmh"><h1>${esc(C().name||'p1440 Futures Tour')}</h1><div class="sub">Tavares, FL · December 29–30, 2026 · for registered parents</div>`;
+  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="apbar"><span class="an">📱 p1440 APP</span><span class="sp"></span><button class="al" data-act="go" data-v="home">p1440 Live ↗</button></div><div class="cmh"><h1>${esc(C().commTitle||'Futures Tour: Winter Championships')}</h1><div class="sub">Tavares, FL · December 29–30, 2026 · for registered parents</div>`;
     if(me)h+=`<div class="sm" style="margin-top:6px">Signed in as <b>${esc(me.label)}</b> · <button class="clink" data-act="cmout">Sign out</button></div>`;
     else if(adm)h+=`<div class="sm" style="margin-top:6px">Admin view · posts you make are signed <b>p1440 Tour Director</b></div>`;
     h+='</div>';
@@ -137,9 +137,7 @@
 
   // ---------- nav ----------
   if(!VIEWS.some(v=>v[0]==='comm'))VIEWS.splice(1,0,['comm','p1440 APP']);
-  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);const w=document.querySelector('nav.navq .nqw');
-    if(w&&!document.getElementById('cmnav')){const b=document.createElement('button');b.id='cmnav';b.dataset.act='go';b.dataset.v='comm';b.textContent='📱 p1440 APP';w.appendChild(b)}
-    const qi=document.getElementById('nq');if(qi&&document.getElementById('cmnav'))qi.placeholder=role()==='scorer'?'Find my court':'Find your athlete';
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);
     const tb=document.querySelector('#nav button[data-v="comm"]');const np=isAdmin()&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
     if(tb&&np&&!tb.querySelector('.cnt'))tb.insertAdjacentHTML('beforeend',`<span class="cnt">${np}</span>`);
     return r}})(renderNav);
