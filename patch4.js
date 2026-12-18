@@ -7,6 +7,8 @@
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 //  Switch sides (Dec 18): scorer screen shows "🔄 Switch sides" every 7 total points in sets 1–2 and every 5 in set 3;
 //  Badge fix (Dec 18): "➖ Fix" next to the badge labels turns on minus mode for that team (red buttons); taps take one away; off after 20 s.
+//  Pool lock (Dec 18): admin locks a pool (pool play only) from the pool card; then only the admin code can change its scores
+//  (enforced on the server in save_match via event_config.locks). Unlock any time. Playoffs still fill in automatically.
 //  "Switched" flips the two team boxes left/right on that phone so they match the court (also a manual flip button).
 (function(){
   if(window.OV||window.__badges)return;window.__badges=1;
@@ -115,6 +117,7 @@
    '.bdg.fun .md{background:#faece7;border-color:#d85a30}'+
    '.swbar{display:flex;align-items:center;gap:10px;background:#f5b335;color:#0a202c;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:16px;animation:swp 1s ease-in-out infinite alternate}.swbar .sp{flex:1}.swbar button{border:0;background:#0a202c;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;font-size:15px}@keyframes swp{from{box-shadow:0 0 0 0 rgba(245,179,53,.0)}to{box-shadow:0 0 0 6px rgba(245,179,53,.35)}}'+
    '.swrow{display:flex;justify-content:center;margin:0 0 8px}.swrow button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;color:var(--deep)}.sb.flip .tp.a{order:2}.sb.flip .tp.b{order:1}'+
+   '.lockbar{display:flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:6px 10px;margin:8px 0;font-size:13px}.lockbar.on{border:1.5px solid #0a202c;background:#eef1f3}.lockbar button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:800;color:var(--deep)}.lockbar.on button{background:#0a202c;color:#fff;border-color:#0a202c}.sb.locked{opacity:.55;pointer-events:none}.sb.locked+*{}'+
    '.funrow.fix .funb{border-color:#b42318;background:#fde8e6}.funrow.fix .funb::after{content:"−";position:absolute;left:-5px;bottom:-5px;background:#b42318;color:#fff;border-radius:99px;font-size:11px;font-weight:900;width:15px;height:15px;line-height:15px;text-align:center}.fixb{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;color:#b42318}.fixb.on{background:#b42318;color:#fff;border-color:#b42318}'+
    '.funrow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
@@ -162,6 +165,8 @@
         if(SWBUZZ!==sw.key){SWBUZZ=sw.key;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}
       top+=`<div class="swrow"><button data-act="swflip" data-id="${esc(mi.id)}">🔄 Flip left / right to match the court</button></div>`;
       h=h.replace('<div class="sb">',top+'<div class="sb'+(SWFL[mi.id]?' flip':'')+'">')}
+    if(isLocked(mi.p)){const ban=`<div class="lockbar on" style="margin:0 0 10px">🔒 <b>${esc(shortName(mi.p))} is locked</b><span class="sp"></span>${isAdmin()?`<span class="sm">You can still edit as admin</span>`:'<span class="sm">Scores are final</span>'}</div>`;
+      const k=h.indexOf('<div class="sb');if(k>=0)h=h.slice(0,k)+ban+h.slice(k);if(!isAdmin())h=h.replace(/<div class="sb( flip)?">/,'<div class="sb$1 locked">')}
     if(mi.st==='up')return h;
     return h+`<div class="card"><h2>💜 All-Tournament nomination</h2><div class="legend" style="margin:-4px 0 8px">See great character? Nominate a team or one player. The reason shows on their team page.</div><div class="btns"><button class="btn" data-act="nomopen" data-id="${esc(mi.a)}" data-m="${esc(mi.id)}">${esc(short(mi.a))}</button><button class="btn" data-act="nomopen" data-id="${esc(mi.b)}" data-m="${esc(mi.id)}">${esc(short(mi.b))}</button></div></div>`}})(vScore);
   function nomSheet(){const f=BG.f;const id=f.team;const names=pnames(id);let d=document.getElementById('nomsheet');if(!d){d=document.createElement('div');d.id='nomsheet';document.body.appendChild(d)}
@@ -205,11 +210,25 @@
   function swInfo(mi){const m=mi.m;if(!m||!Array.isArray(m.sets)||mi.st==='final')return null;const t=tally(m);const cur=Math.min(t.cur,2);const s=m.sets[cur]||[0,0];
     const tot=(+s[0]||0)+(+s[1]||0);const every=cur<2?7:5;if(!tot||tot%every||setWinner(s,cur))return null;return{cur,tot,key:mi.id+':'+cur+':'+tot}}
 
+  // ---------- pool lock ----------
+  const lockable=p=>p&&!isBr(p)&&p.format!=='cons'&&p.format!=='de'&&p.format!=='bracket';
+  const isLocked=p=>!!(p&&(C().locks||{})[p.id]);
+  window.poolLocked=isLocked;
+  function lockBar(p){if(!lockable(p))return'';const L=isLocked(p);if(!L&&!isAdmin())return'';
+    const st=standings(p);
+    return`<div class="lockbar${L?' on':''}">${L?'🔒 <b>Locked</b> · scores are final':'<span class="mut">'+(st.complete?'All matches done':'Pool play in progress')+'</span>'}<span class="sp"></span>${isAdmin()?`<button data-act="plock" data-id="${esc(p.id)}">${L?'🔓 Unlock':'🔒 Lock pool'}</button>`:''}</div>`}
+  window.poolCard=(function(o){return function(p){let h=o.apply(this,arguments);const b=lockBar(p);if(!b)return h;const i=h.indexOf('<div class="sub">');if(i<0)return h;const j=h.indexOf('</div>',i);return h.slice(0,j+6)+b+h.slice(j+6)}})(poolCard);
+  window.vPools=(function(o){return function(){let h=o.apply(this,arguments);P().forEach(p=>{const b=lockBar(p);if(!b)return;const d=defs(p)[0];if(!d)return;const k=h.indexOf('data-act="open" data-id="'+mid(p,d.n)+'"');if(k<0)return;const r=h.lastIndexOf('<div class="mrow',k);if(r<0)return;h=h.slice(0,r)+b+h.slice(r)});return h}})(vPools);
+  window.editMatch=(function(o){return function(id){const mi=findMatch(id);if(mi&&isLocked(mi.p)&&!isAdmin()){toast('🔒 '+shortName(mi.p)+' is locked. Ask the Tour Director to change a score.');return}return o.apply(this,arguments)}})(editMatch);
+
   // Undo bar label for scorekeeper badges (patch.js shows Undo for 15 s)
   if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{const fa=JSON.stringify((a||{}).fun||{}),fb=JSON.stringify((b||{}).fun||{});if(fa!==fb){for(const tid of Object.keys((b||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=((b.fun||{})[tid]||{})[k]||0;if(y>x)return CATK[k][1]+' '+CATK[k][2]+' · '+short(tid)}for(const tid of Object.keys((a||{}).fun||{}))for(const k of FUN){const x=(((a||{}).fun||{})[tid]||{})[k]||0,y=(((b||{}).fun||{})[tid]||{})[k]||0;if(y<x)return'➖ '+CATK[k][2]+' removed · '+short(tid)}return'Badge changed'}}catch(e){}return o.apply(this,arguments)}})(undoLabel);
 
   // ---------- actions ----------
   Object.assign(A,{
+    plock:d=>{if(!isAdmin())return;const p=P().find(x=>x.id===d.id);if(!p)return;const L=isLocked(p);
+      if(!L&&!standings(p).complete&&!confirm(shortName(p)+' still has matches to play. Lock it anyway? Scorers won\u2019t be able to enter scores until you unlock.'))return;
+      const c=clone(C());c.locks=Object.assign({},c.locks||{});if(L)delete c.locks[p.id];else c.locks[p.id]=true;saveCfg(c);toast(L?'🔓 '+shortName(p)+' unlocked: scorers can edit again':'🔒 '+shortName(p)+' locked')},
     swflip:d=>{SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
     swdone:d=>{SWACK[d.k]=1;SWFL[d.id]=!SWFL[d.id];if(!SWFL[d.id])delete SWFL[d.id];swSave();render()},
     fun:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;
