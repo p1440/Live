@@ -130,8 +130,9 @@
     h+=`<div class="cmtabs">${Object.keys(SEC).map(k=>`<button class="${CM.tab===k?'on':''}" data-act="cmtab" data-t="${k}">${SEC[k][0]} ${SEC[k][1]}</button>`).join('')}${adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button>`:''}</div>`;
     return h+(CM.tab==='members'?membersHTML():boardHTML())}
   window.vComm=vComm;
-  window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();const h=o.apply(this,arguments);
+  window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();let h=o.apply(this,arguments);
     if(S.div!=null&&divs().includes(S.div))return h;
+    h=h.replace(/<div class="hero"><div class="sm mut b">[^<]*<\/div>/,'<div class="hero">'); // Dec 17: drop the small event-name line above "Find your athlete"
     const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">📱</span><span class="sp"><div class="t">p1440 APP</div><div class="s">For parents: Tour Director memos · where to eat, stay &amp; visit</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
 
