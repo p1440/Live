@@ -3,7 +3,7 @@
 //  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
 //  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
 //  Admin Awards tab: nominations (hide any), All-Tournament picks. (Weather Schmeather removed Dec 18.)
-//  Scorekeeper badges (Dec 18): Ace, Skyball, Monster Block, Nectar, Gator. Buttons under each team's score (always shown to staff); each tap adds one.
+//  Scorekeeper badges (Dec 18): Ace, Skyball 🚀, Monster Block, Nectar, Gator, Ninja 🥷 (dig), Boom 💥 (kill), Hang Loose 🤙🏼 (good sport); 2 rows of 4. Buttons under each team's score (always shown to staff); each tap adds one.
 //  Stored in the match as m.fun = {teamId:{ace:n,...}}; the team page shows each badge once with ×N.
 //  Switch sides (Dec 18): scorer screen shows "🔄 Switch sides" every 7 total points in sets 1–2 and every 5 in set 3;
 //  Badge fix (Dec 18): "➖ Fix" next to the badge labels turns on minus mode for that team (red buttons); taps take one away; off after 20 s.
@@ -60,7 +60,7 @@
   // tone: court (teal) · big (gold) · char (purple) · fun (peach, scorekeeper)
   const CAT=[
     ['giant','🗡️','Giant Slayer','big','Beat a team with a higher TruVolley rating'],
-    ['upset','💥','Upset of the Day','big','Biggest TruVolley upset in the division that day'],
+    ['upset','🤯','Upset of the Day','big','Biggest TruVolley upset in the division that day'],
     ['underdog','🐶','Underdog','big','Lower seed wins its first playoff match'],
     ['perfect','🔥','Perfect Day','court','Won every Day 1 match'],
     ['sweep','🧹','Clean Sweep','court','Won every Day 1 match in straight sets'],
@@ -70,10 +70,13 @@
     ['ot','⏱️','Overtime','court','Won a set that went past the target score'],
     ['trucker','🚚','10-4 Good Buddy','court','A set hit 10-4 (for or against)'],
     ['ace','♠️','Ace','fun','Awarded by the scorekeeper'],
-    ['sky','☁️','Skyball','fun','Awarded by the scorekeeper'],
+    ['sky','🚀','Skyball','fun','Awarded by the scorekeeper'],
     ['block','👹','Monster Block','fun','Awarded by the scorekeeper'],
     ['nectar','🍑','Nectar','fun','Awarded by the scorekeeper'],
     ['gator','🐊','Gator','fun','Awarded by the scorekeeper'],
+    ['ninja','🥷','Ninja','fun','Great dig · awarded by the scorekeeper'],
+    ['boom','💥','Boom','fun','Great kill · awarded by the scorekeeper'],
+    ['loose','🤙🏼','Hang Loose','fun','Good sport · awarded by the scorekeeper'],
     ['pool','👑','Pool Champ','court','Won your Round 1 pool'],
     ['power','⚡','Power Pool Champ','court','Won your Round 2 power pool'],
     ['final4','🏁','Final Four','court','Reached a playoff semifinal'],
@@ -84,7 +87,8 @@
     ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
     ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
   const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
-  const FUN=['ace','sky','block','nectar','gator'];
+  const FUNS={ace:'Ace',sky:'Sky',block:'Block',nectar:'Nectar',gator:'Gator',ninja:'Ninja',boom:'Boom',loose:'Loose'};
+  const FUN=['ace','sky','block','nectar','gator','ninja','boom','loose'];
   const tv=id=>{const t=(C().teams||[]).find(x=>x.id===id);const v=t?parseFloat(t.tv):NaN;return isFinite(v)?v:null};
   const short=id=>(tname(id)||'').split(' / ').map(n=>n.trim().split(/\s+/).pop()).join(' / ');
   const isCons=p=>!!p.of;
@@ -157,7 +161,7 @@
    '.sidepick{border:2px solid #14a3a8;background:#e8f7f8;border-radius:14px;padding:10px 12px;margin:0 0 10px}.sidepick .btns{margin-top:8px}.sidechip{display:inline-block;background:#0a202c;color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:800;margin-bottom:4px}'+
    '.cpick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}.cpick button{width:28px;height:28px;border-radius:50%;border:2px solid rgba(10,32,44,.25);padding:0;font-size:12px;font-weight:800;color:#0a202c}.cpick button.on{outline:3px solid #0a202c;outline-offset:2px}.cpick button.none{background:#fff;color:#8a969c}'+
    '.funrow.fix .funb{border-color:#b42318;background:#fde8e6}.funrow.fix .funb::after{content:"−";position:absolute;left:-5px;bottom:-5px;background:#b42318;color:#fff;border-radius:99px;font-size:11px;font-weight:900;width:15px;height:15px;line-height:15px;text-align:center}.fixb{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;color:#b42318}.fixb.on{background:#b42318;color:#fff;border-color:#b42318}'+
-   '.funrow{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
+   '.funrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 2px;justify-items:center;margin:8px 0 4px}.func{display:flex;flex-direction:column;align-items:center}.funn{font-size:9.5px;color:var(--mut);margin-top:2px;line-height:1}.funb{width:34px;height:34px;border-radius:50%;border:1.5px solid #f0997b;background:#faece7;font-size:17px;line-height:1;position:relative;padding:0}.funb .c{position:absolute;right:-5px;top:-5px;background:#d85a30;color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}.funl{font-size:10.5px;color:var(--mut);text-align:center;margin-bottom:4px}'+
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
    '.bdg.on .md{outline:3px solid var(--teal);outline-offset:2px}.bdet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.bdet ul{margin:4px 0 0 16px;padding:0}'+
    '.nomban{border:2px solid #7f77dd;background:#f4f3ff;border-radius:14px;padding:10px 12px;margin:0 0 12px}.nomban b{color:#3c3489}'+
@@ -195,7 +199,7 @@
     // scorekeeper badge buttons under each team's +1 / − buttons
     const fun=(mi.m&&mi.m.fun)||{};
     ['A','B'].forEach(sd=>{const tid=sd==='A'?mi.a:mi.b;const f=fun[tid]||{};const fx=FIXM[mi.id+'|'+tid];
-       const row=`<div class="funrow${fx?' fix':''}">${FUN.map(k=>`<button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button>`).join('')}</div><div class="funl">${fx?'<b style="color:#b42318">Tap a badge to take one away</b>':'Ace · Sky · Block · Nectar · Gator'} · <button class="fixb${fx?' on':''}" data-act="funfix" data-id="${esc(mi.id)}" data-t="${esc(tid)}">${fx?'Done':'➖ Fix'}</button></div>`;
+       const row=`<div class="funrow${fx?' fix':''}">${FUN.map(k=>`<div class="func"><button class="funb" data-act="fun" data-id="${esc(mi.id)}" data-t="${esc(tid)}" data-k="${k}" title="${esc(CATK[k][2])}" aria-label="${esc(CATK[k][2])}">${CATK[k][1]}${f[k]?`<span class="c">${f[k]}</span>`:''}</button><div class="funn">${esc(FUNS[k])}</div></div>`).join('')}</div><div class="funl">${fx?'<b style="color:#b42318">Tap a badge to take one away</b> · ':''}<button class="fixb${fx?' on':''}" data-act="funfix" data-id="${esc(mi.id)}" data-t="${esc(tid)}">${fx?'Done':'➖ Fix'}</button></div>`;
       const re=new RegExp('(<button class="plus" data-act="pt" data-id="'+mi.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" data-side="'+sd+'"[^>]*>\\+1</button></div>)');h=h.replace(re,'$1'+row)});
     // switch sides: flip the boxes to match the court, and a prompt every 7 points (sets 1–2) / 5 points (set 3)
     if(h.indexOf('<div class="sb">')>=0){const m=mi.m||{};const sw=swInfo(mi);const cur=sideCur(mi);const sa=sideOf(mi,'A'),sb=sideOf(mi,'B');const ct=mi.court||'';let top='';
