@@ -1,0 +1,190 @@
+// ===== Dec 18: Badges (team page) + All-Tournament nominations =====
+//  Badges are earned by the team (both players share them) and are worked out live from the scores.
+//  Staff (scorer code or admin) can nominate a team or one player for the All-Tournament Team (character);
+//  the reason is public so the player knows to stick around. The Tour Director picks the team on Day 2 (Awards tab).
+//  Admin Awards tab: weather badges per day, nominations (hide any), All-Tournament picks.
+(function(){
+  if(window.OV||window.__badges)return;window.__badges=1;
+  const SB=window.SB2||(window.supabase&&typeof SUPABASE_URL!=='undefined'&&/^https:/.test(SUPABASE_URL)?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null);
+  const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  const BG=window.BG={noms:[],adm:null,sel:null,all:false,f:{}};
+  async function rpc(fn,args){if(!SB)return{err:'net'};try{const r=await SB.rpc(fn,args||{});if(r.error)return{err:'net'};return r.data}catch(e){return{err:'net'}}}
+  async function loadNoms(){const r=await rpc('badge_noms');if(Array.isArray(r)){const ch=JSON.stringify(r)!==JSON.stringify(BG.noms);BG.noms=r;if(ch){memo.bdg=null;if(S.view==='team'||S.view==='badges')softRender()}}}
+  async function loadAdm(){if(!isAdmin())return;const r=await rpc('badge_noms_admin',{p_code:adminCode()});if(r&&r.ok)BG.adm=r.noms}
+  const softRender=()=>{if(typeof typing==='function'&&typing())return;render()};
+
+  // ---------- badge catalog ----------
+  // tone: court (teal) · big (gold) · char (purple) · wx (sky)
+  const CAT=[
+    ['giant','🗡️','Giant Slayer','big','Beat a team with a higher TruVolley rating'],
+    ['upset','💥','Upset of the Day','big','Biggest TruVolley upset in the division that day'],
+    ['underdog','🐶','Underdog','big','Lower seed wins its first playoff match'],
+    ['perfect','🔥','Perfect Day','court','Won every Day 1 match'],
+    ['sweep','🧹','Clean Sweep','court','Won every Day 1 match in straight sets'],
+    ['bounce','🔄','Bounce Back','court','Lost every Round 1 match, then won every Round 2 match'],
+    ['comeback','💪','Comeback','court','Lost the first set, won the match'],
+    ['clutch','🎯','Clutch','court','Won a deciding 3rd set'],
+    ['ot','⏱️','Overtime','court','Won a set that went past the target score'],
+    ['trucker','🚚','10-4 Good Buddy','court','A set hit 10-4 (for or against)'],
+    ['pool','👑','Pool Champ','court','Won your Round 1 pool'],
+    ['power','⚡','Power Pool Champ','court','Won your Round 2 power pool'],
+    ['final4','🏁','Final Four','court','Reached a playoff semifinal'],
+    ['podium','🏆','Podium','big','Top 3 in the top playoff bracket'],
+    ['champs','🏆','Bracket Champs','big','Won a playoff bracket'],
+    ['iron','🦾','Iron Pair','court','Played 7 or more matches'],
+    ['work','🦺','Work Crew','court','Refereed every assigned match'],
+    ['wx','🌦️','Weather Schmeather','wx','Played through the weather'],
+    ['nominee','💜','All-Tournament Nominee','char','Nominated by a ref for character'],
+    ['allteam','🏅','All-Tournament Team','char','Chosen by the Tour Director for character']];
+  const CATK={};CAT.forEach(c=>CATK[c[0]]=c);
+  const WX={rain:['🌧️','Rain'],wind:['💨','Wind'],heat:['🥵','Heat'],cold:['🥶','Cold']};
+  const tv=id=>{const t=(C().teams||[]).find(x=>x.id===id);const v=t?parseFloat(t.tv):NaN;return isFinite(v)?v:null};
+  const short=id=>(tname(id)||'').split(' / ').map(n=>n.trim().split(/\s+/).pop()).join(' / ');
+  const isCons=p=>!!p.of;
+
+  // every badge for every team, worked out once per data change
+  function allBadges(){if(memo.bdg)return memo.bdg;const B={};const add=(id,k,detail,extra)=>{if(!id)return;(B[id]=B[id]||{earned:{},pend:{}});const e=B[id].earned;if(!e[k])e[k]={k,details:[]};if(detail&&!e[k].details.includes(detail))e[k].details.push(detail);if(extra)Object.assign(e[k],extra)};
+    const pend=(id,k,txt)=>{if(!id)return;(B[id]=B[id]||{earned:{},pend:{}}).pend[k]=txt};
+    const AM=allMatches();const teams=(C().teams||[]).map(t=>t.id);teams.forEach(id=>B[id]={earned:{},pend:{}});
+    const real=mi=>mi.st==='final'&&mi.m&&!mi.m.forfeit&&!mi.m.retired&&!mi.wdv;
+    const sideOf=(mi,id)=>mi.a===id?'A':mi.b===id?'B':null;
+    const where=mi=>`${shortName(mi.p)}${isBr(mi.p)?' · '+mi.d.lab:' · M'+mi.n}`;
+    const score=(mi,sd)=>{const t=tally(mi.m);const k=sd==='A'?0:1;return(mi.m.sets||[]).slice(0,t.A+t.B).map(v=>v[k]+'-'+v[1-k]).join(', ')};
+    const upsets={};
+    AM.forEach(mi=>{if(!mi.a||!mi.b)return;
+      // 10-4 good buddy: flagged while scoring
+      if(mi.m&&mi.m.t104){[mi.a,mi.b].forEach(id=>add(id,'trucker',`${where(mi)} · set ${(mi.m.t104.set||0)+1} hit 10-4`))}
+      if(!real(mi))return;const t=tally(mi.m);if(!t.winner)return;const W=t.winner==='A'?mi.a:mi.b,L=t.winner==='A'?mi.b:mi.a,ws=t.winner;
+      const sets=mi.m.sets||[];const vs='vs '+short(L)+' · '+score(mi,ws)+' · '+where(mi);
+      const tw=tv(W),tl=tv(L);if(tw!=null&&tl!=null&&tl>tw){add(W,'giant',`Beat TV ${tl.toFixed(2)} (you’re ${tw.toFixed(2)}) ${vs}`);
+        const key=(mi.p.div||'')+'|'+poolDay(mi.p);const gap=tl-tw;if(!upsets[key]||gap>upsets[key].gap+1e-9)upsets[key]={gap,list:[[W,vs,mi]]};else if(Math.abs(gap-upsets[key].gap)<1e-9)upsets[key].list.push([W,vs,mi])}
+      const s1=setWinner(sets[0]||[0,0],0);if(s1&&s1!==ws)add(W,'comeback',vs);
+      if(t.A+t.B===3)add(W,'clutch',vs);
+      for(let i=0;i<t.A+t.B;i++){const s=sets[i]||[0,0];const k=ws==='A'?0:1;if(setWinner(s,i)===ws&&s[k]>setTarget(i)){add(W,'ot',`Won set ${i+1} ${s[k]}-${s[1-k]} vs ${short(L)} · ${where(mi)}`);break}}});
+    Object.values(upsets).forEach(u=>u.list.forEach(([W,vs,mi])=>add(W,'upset',`Day ${poolDay(mi.p)}: beat a team rated ${u.gap.toFixed(2)} higher ${vs}`)));
+    // per-team records
+    teams.forEach(id=>{const mine=AM.filter(mi=>mi.a===id||mi.b===id);const won=mi=>{const t=tally(mi.m);return t.winner===sideOf(mi,id)};
+      const d1=mine.filter(mi=>poolDay(mi.p)===1);const d1f=d1.filter(mi=>mi.st==='final');
+      if(d1.length>=2){const allWon=d1f.every(won);const straight=d1f.every(mi=>won(mi)&&(mi.m.forfeit||(()=>{const t=tally(mi.m);return t.A+t.B===2})()));
+        if(d1f.length===d1.length){if(allWon)add(id,'perfect',`${d1.length}-0 on Day 1`);if(allWon&&straight)add(id,'sweep',`${d1.length}-0 on Day 1, no sets lost`)}
+        else if(d1f.length&&allWon){pend(id,'perfect',`${d1f.length}-0 so far · win the rest of Day 1`);if(straight)pend(id,'sweep',`No sets lost so far · keep it up`)}}
+      const r1=mine.filter(mi=>(mi.p.round||1)===1&&!isBr(mi.p)),r2=mine.filter(mi=>(mi.p.round||1)===2&&!isBr(mi.p));
+      if(r1.length>=2&&r2.length>=2&&r1.every(mi=>mi.st==='final'&&!won(mi))){if(r2.every(mi=>mi.st==='final'&&won(mi)))add(id,'bounce',`0-${r1.length} in Round 1, ${r2.length}-0 in Round 2`);else if(r2.every(mi=>mi.st!=='final'||won(mi)))pend(id,'bounce','0-'+r1.length+' in Round 1 · win every Round 2 match')}
+      const played=mine.filter(mi=>mi.st==='final').length;if(played>=7)add(id,'iron',`${played} matches played`);
+      const wk=AM.filter(mi=>mi.defW===id);if(wk.length&&wk.every(mi=>mi.st==='final'&&!(mi.m&&mi.m.workOverride&&mi.m.workOverride!==id)))add(id,'work',`${wk.length} match${wk.length>1?'es':''} refereed`)});
+    // pool champs
+    P().forEach(p=>{if(isBr(p)||isCons(p))return;const st=standings(p);if(!st.complete||!st.rows[0])return;const r=p.round||1;
+      if(r===1)add(st.rows[0].id,'pool',p.name);else if(r===2)add(st.rows[0].id,'power',p.name)});
+    // playoffs: underdog, final four, podium, champs
+    const seedOf=(p,id)=>{for(let i=0;i<psize(p);i++)if(slotTeam(p,i)===id)return i+1;return null};
+    const tops={};P().forEach(p=>{if(isBr(p)&&!isCons(p)&&!(p.div in tops))tops[p.div]=p.id});
+    P().forEach(p=>{if(!isBr(p)||isCons(p))return;const bm=AM.filter(mi=>mi.p.id===p.id);const first={};
+      bm.forEach(mi=>{[mi.a,mi.b].forEach(id=>{if(id&&!(id in first))first[id]=mi})});
+      Object.entries(first).forEach(([id,mi])=>{const opp=mi.a===id?mi.b:mi.a;if(!opp)return;const s=seedOf(p,id),o=seedOf(p,opp);if(!s||!o||s<=o)return;
+        if(mi.st==='final'){const t=tally(mi.m);if(t.winner===sideOf(mi,id)&&!mi.m.forfeit)add(id,'underdog',`#${s} seed beat #${o} seed · ${where(mi)}`)}
+        else pend(id,'underdog',`Beat the #${o} seed in ${mi.d.lab} to earn it`)});
+      bm.filter(mi=>/^Semifinal/.test(mi.d.lab||'')).forEach(mi=>[mi.a,mi.b].forEach(id=>add(id,'final4',p.name)));
+      const fin=bm.find(mi=>(mi.d.lab||'')==='Final');const top=tops[p.div]===p.id;
+      if(fin&&fin.st==='final'){const t=tally(fin.m);const W=t.winner==='A'?fin.a:fin.b,L=t.winner==='A'?fin.b:fin.a;
+        if(top){add(W,'podium','1st · '+p.name,{place:1});add(L,'podium','2nd · '+p.name,{place:2});
+          bm.filter(mi=>/^Semifinal/.test(mi.d.lab||'')&&mi.st==='final').forEach(mi=>{const t2=tally(mi.m);add(t2.winner==='A'?mi.b:mi.a,'podium','3rd · '+p.name,{place:3})})}
+        else add(W,'champs',p.name)}});
+    // weather (Tour Director turns it on per day)
+    const wx=C().wx||{};Object.entries(wx).forEach(([dy,list])=>{(list||[]).forEach(w=>{if(!WX[w])return;teams.forEach(id=>{if(AM.some(mi=>(mi.a===id||mi.b===id)&&mi.st==='final'&&String(poolDay(mi.p))===String(dy)))add(id,'wx',`${WX[w][0]} ${WX[w][1]} · Day ${dy}`,{icons:(((B[id]||{}).earned||{}).wx||{icons:''}).icons+WX[w][0]})})})});
+    // nominations + All-Tournament Team
+    BG.noms.forEach(n=>add(n.team,'nominee',(n.player?n.player+': ':'')+'“'+n.reason+'”'));
+    (C().allTour||[]).forEach(x=>add(x.id||x,'allteam',x.player?x.player:'Whole team'));
+    return memo.bdg=B}
+  window.allBadges=allBadges;
+
+  // ---------- styles ----------
+  const st=document.createElement('style');st.textContent=
+   '.bdgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px;text-align:center}'+
+   '.bdg{border:0;background:none;padding:0;cursor:pointer;color:var(--ink)}.bdg .md{width:54px;height:54px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;border:2.5px solid;position:relative}'+
+   '.bdg .nm{font-size:11.5px;font-weight:700;margin-top:4px;line-height:1.15}.bdg .ct{position:absolute;right:-4px;top:-4px;background:var(--deep);color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:1px 5px;line-height:1.3}'+
+   '.bdg.court .md{background:#e1f5ee;border-color:#0f6e56}.bdg.big .md{background:#fff3d6;border-color:#c98a12}.bdg.char .md{background:#eeedfe;border-color:#534ab7}.bdg.wx .md{background:#e6f1fb;border-color:#185fa5}'+
+   '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
+   '.bdg.on .md{outline:3px solid var(--teal);outline-offset:2px}.bdet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.bdet ul{margin:4px 0 0 16px;padding:0}'+
+   '.nomban{border:2px solid #7f77dd;background:#f4f3ff;border-radius:14px;padding:10px 12px;margin:0 0 12px}.nomban b{color:#3c3489}'+
+   '#nomsheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}#nomsheet .sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:520px;max-height:88vh;overflow:auto}'+
+   '#nomsheet label.opt{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}#nomsheet textarea{width:100%;min-height:70px;margin-top:8px;box-sizing:border-box}';
+  document.head.appendChild(st);
+
+  // ---------- team page ----------
+  function medal(k,cls,extra){const c=CATK[k];return`<button class="bdg ${c[3]} ${cls||''}${BG.sel===k?' on':''}" data-act="bdgsel" data-k="${k}"><div class="md">${extra&&extra.icon?extra.icon:c[1]}${extra&&extra.n>1?`<span class="ct">×${extra.n}</span>`:''}</div><div class="nm">${esc(extra&&extra.name||c[2])}</div></button>`}
+  function badgesCard(id){const B=allBadges()[id]||{earned:{},pend:{}};const E=B.earned,PD=B.pend;
+    const earned=CAT.filter(c=>E[c[0]]),pending=CAT.filter(c=>!E[c[0]]&&PD[c[0]]),locked=CAT.filter(c=>!E[c[0]]&&!PD[c[0]]);
+    const podName=e=>e.place===1?'1st Place':e.place===2?'2nd Place':'3rd Place';const podIcon=e=>e.place===1?'🥇':e.place===2?'🥈':'🥉';
+    let g=earned.map(c=>{const e=E[c[0]];const x={n:e.details.length};if(c[0]==='podium'){x.icon=podIcon(e);x.name=podName(e);x.n=1}if(c[0]==='wx'&&e.icons)x.icon=e.icons.slice(0,4);if(['perfect','sweep','iron','work','pool','power','final4','champs','allteam'].includes(c[0]))x.n=1;return medal(c[0],'',x)}).join('')+
+      pending.map(c=>medal(c[0],'pend')).join('')+(BG.all?locked.map(c=>medal(c[0],'lock')).join(''):'');
+    let det='';const k=BG.sel;if(k&&CATK[k]){const c=CATK[k];const e=E[k];const pt=PD[k];
+      det=`<div class="bdet"><b>${c[1]} ${esc(c[2])}</b> <span class="mut">· ${esc(c[4])}</span>${e?`<ul>${e.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:pt?`<div style="margin-top:4px;color:var(--deep);font-weight:700">In reach: ${esc(pt)}</div>`:'<div class="mut" style="margin-top:4px">Not earned yet.</div>'}</div>`}
+    const n=earned.length;
+    return`<div class="card" id="bdgcard"><div class="row" style="align-items:baseline"><h2 style="margin:0">Badges</h2><span class="sp"></span><span class="sm mut">${n} earned${pending.length?' · '+pending.length+' in reach':''}</span></div>
+      <div style="height:10px"></div>${g?`<div class="bdgs">${g}</div>`:'<div class="sm mut">No badges yet. They unlock as matches finish.</div>'}${det}
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="bdgall">${BG.all?'Hide badges not earned':'See all '+CAT.length+' badges'}</button>${canScore()?`<button class="btn" data-act="nomopen" data-id="${esc(id)}">💜 Nominate for All-Tournament</button>`:''}</div></div>`}
+  function nomBanner(id){const ns=BG.noms.filter(n=>n.team===id);const at=(C().allTour||[]).find(x=>(x.id||x)===id);
+    if(at)return`<div class="nomban">🏅 <b>All-Tournament Team!</b> ${x(at)}Congratulations from the Tour Director.</div>`;
+    if(!ns.length)return'';return`<div class="nomban">💜 <b>Nominated for the All-Tournament Team</b> (${ns.length} nomination${ns.length>1?'s':''}). Please stick around after your last match on Day 2 for the awards.</div>`;
+    function x(a){return a.player?esc(a.player)+' · ':''}}
+  // closing tag of the card that starts at i
+  function cardEnd(h,i){let d=0,j=i;const re=/<div\b|<\/div>/g;re.lastIndex=i;let m;while((m=re.exec(h))){if(m[0]==='</div>'){d--;if(d===0)return m.index+6}else d++}return h.length}
+  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const id=S.team;if(!(C().teams||[]).some(t=>t.id===id))return h;
+    const ban=nomBanner(id);if(ban){const k=h.indexOf('<div class="dtitle"');if(k>=0){const e=cardEnd(h,k);h=h.slice(0,e)+ban+h.slice(e)}}
+    // under What's next (after the schedule and the "Times are projected…" note)
+    const card=badgesCard(id);const L=h.indexOf('<div class="legend">Times are projected');if(L>=0){const e=cardEnd(h,L);return h.slice(0,e)+card+h.slice(e)}
+    const i=h.indexOf('<div class="card"><h2>Schedule</h2>');if(i<0)return h+card;const e=cardEnd(h,i);return h.slice(0,e)+card+h.slice(e)}})(vTeam);
+
+  // ---------- match screen: staff nominate ----------
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!mi.a||!mi.b||mi.st==='up')return h;
+    return h+`<div class="card"><h2>💜 All-Tournament nomination</h2><div class="legend" style="margin:-4px 0 8px">See great character? Nominate a team or one player. The reason shows on their team page.</div><div class="btns"><button class="btn" data-act="nomopen" data-id="${esc(mi.a)}" data-m="${esc(mi.id)}">${esc(short(mi.a))}</button><button class="btn" data-act="nomopen" data-id="${esc(mi.b)}" data-m="${esc(mi.id)}">${esc(short(mi.b))}</button></div></div>`}})(vScore);
+  function nomSheet(){const f=BG.f;const id=f.team;const names=pnames(id);let d=document.getElementById('nomsheet');if(!d){d=document.createElement('div');d.id='nomsheet';document.body.appendChild(d)}
+    d.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Nominate for All-Tournament</h3><div class="sm mut">For character: sportsmanship, encouragement, respect. The reason will show on the team page. The Tour Director picks the All-Tournament Team on Day 2.</div>
+      <div style="margin-top:10px"><b>${esc(tname(id))}</b></div>
+      ${['',...names].map((n,k)=>`<label class="opt"><input type="radio" name="nompl" value="${esc(n)}" ${(f.player||'')===n?'checked':''}> ${k?esc(n):'Whole team'}</label>`).join('')}
+      <textarea id="nomwhy" maxlength="200" placeholder="What did you see? (e.g. helped the other team up after every dive)">${esc(f.why||'')}</textarea>
+      <div class="btns" style="margin-top:10px"><button class="btn pri" id="nomgo">Nominate</button><button class="btn" id="nomx">Cancel</button></div><div id="nomerr" class="warnline" style="display:none;margin-top:8px"></div></div>`;
+    d.onclick=e=>{if(e.target===d)d.remove()};d.querySelector('#nomx').onclick=()=>d.remove();
+    d.querySelectorAll('input[name=nompl]').forEach(r=>r.onchange=()=>{f.player=r.value});
+    d.querySelector('#nomwhy').oninput=e=>{f.why=e.target.value};
+    d.querySelector('#nomgo').onclick=async()=>{const why=(f.why||'').trim();const er=d.querySelector('#nomerr');if(why.length<3){er.textContent='Add a short reason.';er.style.display='block';return}
+      const code=isAdmin()?adminCode():(lsg('p1440scode')||'');const r=await rpc('badge_nominate',{p_code:code,p_team:id,p_player:f.player||null,p_reason:why,p_by:myName()||(isAdmin()?'Tour Director':'Staff'),p_match:f.match||null});
+      if(r&&r.ok){d.remove();toast('Nominated — thank you!');BG.f={};await loadNoms();memo.bdg=null;render();return}
+      const msg={code:'Scorer code needed. Enter it on any match first.',dup:'You already nominated them.',player:'Pick a player on this team.',reason:'Add a short reason.',slow:'Too many nominations from this phone. Try again later.',team:'Team not found.'}[r&&r.err]||'No connection — try again.';er.textContent=msg;er.style.display='block'}}
+
+  // ---------- admin: Awards tab ----------
+  if(!VIEWS.some(v=>v[0]==='badges')){const i=VIEWS.findIndex(v=>v[0]==='comm');VIEWS.splice(i>=0?i+1:1,0,['badges','Awards',1])}
+  function vAwards(){if(!isAdmin())return'<div class="card mut">Admin only.</div>';const c=C();const wx=c.wx||{};const at=c.allTour||[];const atIds=at.map(x=>x.id||x);
+    let h=`<div class="card"><h2>🌦️ Weather Schmeather</h2><div class="legend" style="margin:-4px 0 8px">Turn on a condition for a day and every team that played that day earns the badge.</div>`+
+      days().map(dy=>`<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><b style="min-width:60px">Day ${dy}</b>${Object.entries(WX).map(([k,v])=>{const on=(wx[dy]||[]).includes(k);return`<button class="btn ${on?'pri':''}" data-act="awwx" data-d="${dy}" data-w="${k}">${v[0]} ${v[1]}</button>`}).join('')}</div>`).join('')+'</div>';
+    const N=BG.adm||[];const byTeam={};N.forEach(n=>{(byTeam[n.team]=byTeam[n.team]||[]).push(n)});
+    h+=`<div class="card"><h2>🏅 All-Tournament Team</h2><div class="legend" style="margin:-4px 0 8px">Pick after Day 2 play. Selected teams get the gold badge and a banner on their page.</div>`;
+    if(!BG.adm)h+='<div class="mut sm">Loading nominations…</div>';
+    divs().forEach(dv=>{const ids=Object.keys(byTeam).filter(id=>((C().teams||[]).find(t=>t.id===id)||{}).div===dv).sort((a,b)=>byTeam[b].length-byTeam[a].length);const sel=atIds.filter(id=>((C().teams||[]).find(t=>t.id===id)||{}).div===dv);
+      h+=`<div style="margin-top:12px" class="b">${esc(dv)} · ${sel.length} selected</div>`;
+      if(!ids.length)h+='<div class="sm mut">No nominations yet.</div>';
+      ids.forEach(id=>{const on=atIds.includes(id);h+=`<div class="kv" style="align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)"><span style="flex:1"><span class="tlink" data-act="team" data-id="${esc(id)}">${esc(tname(id))}</span> <span class="pill">${byTeam[id].filter(n=>!n.hidden).length}</span>
+        ${byTeam[id].map(n=>`<div class="sm" style="margin-top:4px;${n.hidden?'opacity:.5;text-decoration:line-through':''}">${n.player?'<b>'+esc(n.player)+'</b>: ':''}“${esc(n.reason)}” <span class="mut">— ${esc(n.by||'staff')} · ${fmt(new Date(n.at).getTime())}</span> <button class="clink" data-act="awhide" data-id="${n.id}" data-h="${n.hidden?0:1}" style="border:0;background:none;color:var(--mut);text-decoration:underline;font-size:12px">${n.hidden?'Show':'Hide'}</button></div>`).join('')}</span>
+        <button class="btn ${on?'pri':''}" data-act="awpick" data-id="${esc(id)}">${on?'✓ Selected':'Select'}</button></div>`});
+      const others=sel.filter(id=>!byTeam[id]);others.forEach(id=>{h+=`<div class="kv" style="padding:8px 0;border-top:1px solid var(--line)"><span>${esc(tname(id))} <span class="sm mut">(not nominated)</span></span><button class="btn pri" data-act="awpick" data-id="${esc(id)}">✓ Selected</button></div>`})});
+    return h+'</div>'}
+  window.vHome=(function(o){return function(){if(S.view==='badges')return vAwards();return o.apply(this,arguments)}})(vHome);
+
+  // ---------- 10-4 flag: set while scoring ----------
+  window.editMatch=(function(o){return function(id,fn){return o.call(this,id,m=>{const r=fn(m);try{if(!m.t104&&Array.isArray(m.sets)){const i=m.sets.findIndex(s=>s&&((s[0]===10&&s[1]===4)||(s[0]===4&&s[1]===10)));if(i>=0)m.t104={set:i,at:now()}}}catch(e){}return r})}})(editMatch);
+
+  // ---------- actions ----------
+  Object.assign(A,{
+    bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
+    bdgall:()=>{BG.all=!BG.all;render()},
+    nomopen:d=>{if(!canScore())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
+    awwx:d=>{if(!isAdmin())return;const c=clone(C());c.wx=c.wx||{};const L=c.wx[d.d]||[];c.wx[d.d]=L.includes(d.w)?L.filter(x=>x!==d.w):[...L,d.w];if(!c.wx[d.d].length)delete c.wx[d.d];saveCfg(c)},
+    awpick:d=>{if(!isAdmin())return;const c=clone(C());const L=c.allTour||[];const has=L.some(x=>(x.id||x)===d.id);c.allTour=has?L.filter(x=>(x.id||x)!==d.id):[...L,{id:d.id}];saveCfg(c);toast(has?'Removed from All-Tournament Team':tname(d.id)+' added to the All-Tournament Team')},
+    awhide:async d=>{const r=await rpc('badge_nom_hide',{p_code:adminCode(),p_id:+d.id,p_hidden:d.h==='1'});if(!(r&&r.ok)){toast('Couldn’t update');return}await Promise.all([loadAdm(),loadNoms()]);memo.bdg=null;render()}
+  });
+  A.go=(function(o){return function(d){const r=o.apply(this,arguments);if(d&&d.v==='badges'){loadAdm().then(()=>{if(S.view==='badges')render()})}return r}})(A.go);
+  A.team=(function(o){return function(d){BG.sel=null;BG.all=false;loadNoms();return o.apply(this,arguments)}})(A.team);
+  setInterval(()=>{if(document.visibilityState!=='hidden')loadNoms()},60000);
+  setInterval(()=>{if(document.visibilityState!=='hidden'&&S.view==='badges'&&isAdmin())loadAdm().then(softRender)},60000);
+  loadNoms();
+})();
