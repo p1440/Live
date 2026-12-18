@@ -1,0 +1,206 @@
+// ===== Dec 17: p1440 Live Community (v1) =====
+//  Parents, coaches and p1440 staff only. Sign in with email + last 4 digits of the phone on file (VBL registration
+//  or the phone they gave when asking to join). Players' own emails can't sign in.
+//  Sections: 📣 Memos (Tour Director; also shown as a banner to everyone), 🍽 Eat, 🏨 Stay, 🌴 Visit, 🎓 Coaches' corner.
+//  Admin: Members tab (approve requests, add/approve someone by hand, decline/block), reports, post memos, hide/pin.
+(function(){
+  if(window.OV)return;
+  const SB=window.SB2||(window.supabase&&typeof SUPABASE_URL!=='undefined'?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null);
+  if(!SB)return;
+  const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+  const EV=()=>(C()&&C().commEvent)||'winter-2026';
+  const CM=window.CM={tok:lsg('p1440ctok'),me:null,posts:null,memos:[],tab:'memo',topic:'',form:null,f:{},busy:false,adm:null,mq:'',req:false,err:''};
+  const SEC={memo:['📣','Memos'],eat:['🍽','Eat'],stay:['🏨','Stay'],visit:['🌴','Visit'],coach:['🎓','Coaches']};
+  const PH={memo:'Headline (e.g. Weather delay: courts reopen 9:30)',eat:'Restaurant name',stay:'Hotel or rental',visit:'Place to visit',coach:'Tip title'};
+  const TOPICS=['Skills','Nutrition','Mental','Recovery','Other'];
+  async function rpc(fn,args){try{const r=await SB.rpc(fn,args);if(r.error)return{err:'net'};return r.data||{}}catch(e){return{err:'net'}}}
+  const val=id=>CM.f[id]!=null?CM.f[id]:'';
+  const inp=(id,ph,type,extra)=>`<input type="${type||'text'}" id="${id}" data-cf="1" placeholder="${esc(ph)}" value="${esc(val(id))}" ${extra||''}>`;
+  const ago=t=>{const d=new Date(t);const s=(now()-d.getTime())/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';
+    return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+  const ERR={unknown:'That email isn’t on the list yet. Ask to join below.',player:'This email is on the registration as the player’s own email, so it can’t sign in. If it’s actually a parent’s email, ask the Tour Director to approve it.',pending:'Your request is waiting for the Tour Director to approve it.',
+    denied:'This email can’t sign in. Contact the Tour Director.',nomatch:'Those 4 digits don’t match the phone we have for this email.',nophone:'We don’t have a phone for this email yet. Ask to join below with your phone number.',
+    locked:'Too many tries from this phone. Wait 15 minutes.',net:'No connection — try again.',email:'Check the email address.',name:'Enter your first and last name.',phone:'Enter a 10-digit phone number.',
+    exists:'You’re already on the list. Sign in above.',title:'Add a title.',url:'Links must start with https://',role:'Only coaches and staff can post here.',slow:'You’ve posted a lot this hour. Try again later.',login:'Please sign in again.'};
+
+  // ---------- styles ----------
+  const st=document.createElement('style');st.textContent=
+   '.cmh h1{font-size:26px;margin:4px 0 2px;letter-spacing:-.4px}.cmh .sub{color:var(--mut);font-size:13px}'+
+   '.cmtabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0 10px;padding-bottom:2px}.cmtabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px;color:var(--ink)}.cmtabs button.on{background:var(--deep);border-color:var(--deep);color:#fff}.cmtabs .cnt{background:#d14343;color:#fff;border-radius:99px;font-size:11px;padding:1px 6px;margin-left:5px}'+
+   '.cpost{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.cpost.pin{border-color:#f5b335;background:#fffaf0}.cpost.hid{opacity:.55;border-style:dashed}'+
+   '.cpost .ct{font-weight:800;font-size:16px;line-height:1.3;color:var(--ink);word-break:break-word}.cpost .ct a{color:var(--deep)}.cpost .cb{font-size:14px;line-height:1.45;margin-top:4px;white-space:pre-wrap;word-break:break-word}'+
+   '.cpost .cm{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut);flex-wrap:wrap}.cpost .cm .sp{flex:1}'+
+   '.clike{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 10px;font-weight:700;font-size:13px}.clike.on{background:#e3f6f7;border-color:var(--teal);color:var(--deep)}'+
+   '.clink{border:0;background:none;color:var(--mut);font-size:12px;text-decoration:underline;padding:2px}'+
+   '.ctopic{display:inline-block;background:#e3f6f7;color:var(--deep);border-radius:99px;font-size:11px;font-weight:700;padding:2px 8px;margin-right:6px}'+
+   '.cform input,.cform textarea,.cform select{margin-top:8px}.cform textarea{min-height:70px}.cform label{font-size:12px;color:var(--mut);display:block;margin-top:10px}'+
+   '.cmem{border-top:1px solid var(--line);padding:9px 0;font-size:13.5px}.cmem:first-child{border-top:0}.cmem .em{color:var(--mut);font-size:12px;word-break:break-all}'+
+   '.cstat{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;text-transform:uppercase}.cstat.approved{background:#e2f6ea;color:#1f9d55}.cstat.pending{background:#fff1d6;color:#c97a00}.cstat.declined,.cstat.blocked{background:#fdecec;color:#b42318}'+
+   '#cmban{display:flex;gap:10px;align-items:flex-start;background:#0e5a73;color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px;cursor:pointer}#cmban .t{font-weight:800}#cmban .s{font-size:13px;opacity:.9;margin-top:2px}#cmban .x{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:8px;padding:2px 9px;font-size:16px;line-height:1.4}'+
+   '.cmhome{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;width:100%;text-align:left;color:var(--ink)}.cmhome .i{font-size:28px}.cmhome .t{font-weight:800;font-size:16px}.cmhome .s{font-size:12.5px;color:var(--mut);margin-top:2px}'+
+   'nav.navq .nqw{display:flex;gap:8px;align-items:center}nav.navq .nqw input{flex:1}#cmnav{flex:none;border:1.5px solid #d8d0bd;background:#fff;border-radius:12px;padding:9px 11px;font-weight:800;font-size:14px;color:var(--deep);white-space:nowrap}';
+  document.head.appendChild(st);
+
+  // ---------- data ----------
+  async function loadMe(){if(!CM.tok)return;const r=await rpc('comm_me',{p_token:CM.tok});if(r.err==='net')return;if(r.ok){CM.me=r.me}else{CM.tok=null;CM.me=null;lss('p1440ctok',null)}}
+  async function loadFeed(){if(isAdmin()&&!CM.me){const r=await rpc('comm_admin_feed',{p_code:adminCode(),p_event:EV()});if(r.ok)CM.posts=r.posts;return}
+    if(!CM.tok)return;const r=await rpc('comm_feed',{p_token:CM.tok,p_event:EV()});if(r.ok){CM.posts=r.posts;CM.me=r.me}else if(r.err==='login'){CM.tok=null;CM.me=null;lss('p1440ctok',null)}}
+  async function loadMemos(){const r=await rpc('comm_memos',{p_event:EV()});if(Array.isArray(r)){const ch=JSON.stringify(r)!==JSON.stringify(CM.memos);CM.memos=r;if(ch)drawBanner()}}
+  async function loadAdm(){if(!isAdmin())return;const r=await rpc('comm_admin',{p_code:adminCode()});if(r.ok)CM.adm=r}
+  async function refresh(){if(S.view!=='comm')return;await Promise.all([loadFeed(),loadMemos(),CM.tab==='members'?loadAdm():null]);if(S.view==='comm')render()}
+  window.commRefresh=refresh;
+
+  // ---------- memo banner (everyone, every page) ----------
+  function topMemo(){const dis=(lsg('p1440cdis')||'').split(',');return(CM.memos||[]).find(m=>!dis.includes(String(m.id))&&(m.pinned||now()-new Date(m.at).getTime()<36*3600e3))}
+  function drawBanner(){const app=document.getElementById('app');if(!app||window.OV)return;const old=document.getElementById('cmban');const m=S.view==='comm'?null:topMemo();
+    if(!m){if(old)old.remove();return}
+    const h=`<div class="sp"><div class="t">📣 ${esc(m.title)}</div><div class="s">${m.body?esc(m.body.length>140?m.body.slice(0,140)+'…':m.body)+' · ':''}${esc(ago(m.at))}</div></div><button class="x" data-act="cmdis" data-id="${m.id}" aria-label="Dismiss">×</button>`;
+    if(old&&old.dataset.id===String(m.id)&&old.parentElement===app)return;if(old)old.remove();
+    const d=document.createElement('div');d.id='cmban';d.dataset.id=m.id;d.dataset.act='cmopen';d.innerHTML=h;app.insertBefore(d,app.firstChild)}
+
+  // ---------- views ----------
+  function postHTML(p){const adm=isAdmin(),staff=CM.me&&CM.me.role==='staff';const canMod=adm||staff;
+    const title=p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} ↗</a>`:esc(p.title);
+    return`<div class="cpost${p.pinned?' pin':''}${p.hidden?' hid':''}"><div class="ct">${p.pinned?'📌 ':''}${p.section==='coach'&&p.topic?`<span class="ctopic">${esc(p.topic)}</span>`:''}${title}</div>${p.body?`<div class="cb">${esc(p.body)}</div>`:''}
+      <div class="cm"><span>${esc(p.by)} · ${esc(ago(p.at))}</span>${p.hidden?'<span class="cstat blocked">Hidden</span>':''}${canMod&&p.reports?`<span class="cstat pending">${p.reports} report${p.reports>1?'s':''}</span>`:''}<span class="sp"></span>
+      ${p.section!=='memo'&&CM.me?`<button class="clike${p.liked?' on':''}" data-act="cmlike" data-id="${p.id}">👍 ${p.likes||0}</button>`:p.section!=='memo'?`<span>👍 ${p.likes||0}</span>`:''}</div>
+      <div class="cm" style="margin-top:4px">${CM.me&&!p.mine?`<button class="clink" data-act="cmreport" data-id="${p.id}">Report</button>`:''}${p.mine||canMod?`<button class="clink" data-act="cmdel" data-id="${p.id}">Delete</button>`:''}
+      ${canMod?`<button class="clink" data-act="cmmod" data-id="${p.id}" data-a="${p.hidden?'show':'hide'}">${p.hidden?'Show':'Hide'}</button>`:''}${adm?`<button class="clink" data-act="cmmod" data-id="${p.id}" data-a="${p.pinned?'unpin':'pin'}">${p.pinned?'Unpin':'Pin to top'}</button>`:''}</div></div>`}
+  function canPost(sec){if(isAdmin())return true;if(!CM.me)return false;const r=CM.me.role;if(sec==='memo')return r==='staff';if(sec==='coach')return r==='coach'||r==='staff';return true}
+  function formHTML(sec){return`<div class="card cform"><h2>${SEC[sec][0]} New ${sec==='memo'?'memo':sec==='coach'?'coaching tip':'recommendation'}</h2>
+    ${inp('cf_title',PH[sec],'text','maxlength="120"')}<textarea id="cf_body" data-cf="1" maxlength="1000" placeholder="${sec==='memo'?'Details families need to know':sec==='coach'?'Why it helps (optional)':'What’s good, prices, tips (optional)'}">${esc(val('cf_body'))}</textarea>
+    ${inp('cf_url',sec==='coach'?'Link to video or article (https://…)':sec==='memo'?'Link (optional)':'Google Maps or website link (optional)','url')}
+    ${sec==='coach'?`<select id="cf_topic" data-cf="1"><option value="">Topic…</option>${TOPICS.map(t=>`<option${val('cf_topic')===t?' selected':''}>${t}</option>`).join('')}</select>`:''}
+    ${sec==='memo'&&isAdmin()?`<label><input type="checkbox" id="cf_pin" data-cf="1" ${val('cf_pin')?'checked':''} style="width:auto"> Pin to top (stays on the banner until unpinned)</label>`:''}
+    <div class="btns"><button class="btn pri" data-act="cmsend" data-s="${sec}">${sec==='memo'?'Post memo':'Post'}</button><button class="btn" data-act="cmform" data-s="">Cancel</button></div>${CM.err?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>`}
+  function boardHTML(){const sec=CM.tab;let L=(CM.posts||[]).filter(p=>p.section===sec);
+    if(sec==='coach'&&CM.topic)L=L.filter(p=>p.topic===CM.topic);
+    if(['eat','stay','visit'].includes(sec))L=L.slice().sort((a,b)=>(b.pinned-a.pinned)||(b.likes-a.likes)||(new Date(b.at)-new Date(a.at)));
+    let h='';
+    if(sec==='coach')h+=`<div class="cmtabs" style="margin-top:0">${['',...TOPICS].map(t=>`<button class="${CM.topic===t?'on':''}" data-act="cmtopic" data-t="${t}">${t||'All topics'}</button>`).join('')}</div>`;
+    if(canPost(sec))h+=CM.form===sec?formHTML(sec):`<button class="btn pri" data-act="cmform" data-s="${sec}" style="width:100%;margin-bottom:10px">＋ ${sec==='memo'?'Post a memo':sec==='coach'?'Share a coaching tip':'Add a recommendation'}</button>`;
+    if(CM.posts==null)return h+'<div class="mut sm">Loading…</div>';
+    if(!L.length)h+=`<div class="card mut sm">${sec==='memo'?'No memos yet. Weather delays, road closures and schedule changes will show here.':sec==='coach'?'No coaching tips yet.':'Nothing here yet. Be the first to share a favorite spot.'}</div>`;
+    return h+L.map(postHTML).join('')}
+  function memosPublicHTML(){const L=CM.memos||[];if(!L.length)return'';return`<h2 style="margin:14px 2px 8px">📣 Memos from the Tour Director</h2>`+L.slice(0,5).map(m=>postHTML({...m,section:'memo'})).join('')}
+  function loginHTML(){return`<div class="card cform"><h2>Sign in</h2><div class="sm mut">For parents, coaches and p1440 staff. Use the email from your VBL registration.</div>
+      ${inp('cf_email','Email','email','autocomplete="email" autocapitalize="off"')}<label>Last 4 digits of the phone on your registration</label>${inp('cf_last4','Last 4 digits','tel','inputmode="numeric" maxlength="4" style="margin-top:4px"')}
+      <div class="btns"><button class="btn pri" data-act="cmlogin">Sign in</button></div>${CM.err&&!CM.req?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>
+    <div class="card cform">${CM.req?`<h2>Ask to join</h2><div class="sm mut">Parents whose phone matches a registration get in right away. Everyone else is approved by the Tour Director.</div>
+      ${inp('cf_rfirst','First name')}${inp('cf_rlast','Last name')}${inp('cf_remail','Email','email','autocapitalize="off"')}${inp('cf_rphone','Mobile phone','tel','inputmode="tel"')}
+      <select id="cf_rrole" data-cf="1"><option value="parent"${val('cf_rrole')!=='coach'?' selected':''}>I’m a parent</option><option value="coach"${val('cf_rrole')==='coach'?' selected':''}>I’m a coach</option></select>
+      ${inp('cf_rplayers','Your player(s) or team name')}
+      <div class="btns"><button class="btn pri" data-act="cmreq">Send request</button><button class="btn" data-act="cmreqtog">Cancel</button></div>${CM.err&&CM.req?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}`
+      :`<div class="row"><div class="sp"><b>Not on the list?</b><div class="sm mut">Parents who registered with their player’s email, and coaches.</div></div><button class="btn" data-act="cmreqtog">Ask to join</button></div>`}</div>`}
+  function nameHTML(){return`<div class="card cform"><h2>Welcome! What’s your name?</h2><div class="sm mut">Shown on your posts as first name and last initial, e.g. “Jenny S. · Parent (18U)”.</div>
+    ${inp('cf_first','First name')}${inp('cf_last','Last name')}<div class="btns"><button class="btn pri" data-act="cmname">Save</button></div>${CM.err?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>`}
+  function memRow(m){const tname2=ids=>(ids||[]).map(id=>tname(id)).filter(Boolean).join('; ');
+    return`<div class="cmem"><div class="row"><div class="sp"><b>${esc(((m.first||'')+' '+(m.last||'')).trim()||'(no name yet)')}</b> <span class="sm mut">${esc(m.role)}</span></div><span class="cstat ${m.status}">${esc(m.status)}</span></div>
+      <div class="em">${esc(m.email)}${m.last4?' · phone …'+esc(m.last4):' · no phone'}${m.players?' · '+esc(m.players):''}${m.teams&&m.teams.length?' · '+esc(tname2(m.teams)):''}</div>
+      <div class="sm mut">${esc(m.source)}${m.login?' · last sign-in '+esc(ago(m.login)):' · never signed in'}</div>
+      <div class="btns" style="margin-top:6px">${m.status!=='approved'?`<button class="btn pri" data-act="cmstat" data-id="${m.id}" data-s="approved">Approve</button>`:''}${m.status==='pending'?`<button class="btn warn" data-act="cmstat" data-id="${m.id}" data-s="declined">Decline</button>`:''}
+      ${m.status==='approved'?`<button class="btn warn" data-act="cmstat" data-id="${m.id}" data-s="blocked">Remove access</button>`:''}<button class="btn" data-act="cmedit" data-id="${m.id}">Edit</button></div></div>`}
+  function memListHTML(){const M=(CM.adm&&CM.adm.members)||[];const q=(CM.mq||'').toLowerCase().trim();
+    const rest=M.filter(m=>m.status!=='pending'&&(!q||(m.email+' '+(m.first||'')+' '+(m.last||'')+' '+(m.players||'')).toLowerCase().includes(q)));
+    return(rest.slice(0,60).map(memRow).join('')||'<div class="sm mut">No matches.</div>')+(rest.length>60?`<div class="sm mut">Showing 60 of ${rest.length}. Search to narrow.</div>`:'')}
+  function membersHTML(){const a=CM.adm;if(!a)return'<div class="mut sm">Loading members…</div>';const M=a.members||[];const pend=M.filter(m=>m.status==='pending');
+    const row=memRow;
+    const teams=(C().teams||[]).slice().sort((x,y)=>(x.div||'').localeCompare(y.div||'')||x.name.localeCompare(y.name));
+    let h=`<div class="card"><h2>Waiting for approval (${pend.length})</h2>${pend.length?pend.map(row).join(''):'<div class="sm mut">No requests right now.</div>'}</div>`;
+    h+=`<div class="card cform"><h2>${val('cf_mid')?'Edit member':'Add &amp; approve someone'}</h2><div class="sm mut">For a parent, coach or staff member you know. They sign in with this email and the last 4 digits of this phone.</div>
+      ${inp('cf_mfirst','First name')}${inp('cf_mlast','Last name')}${inp('cf_memail','Email','email','autocapitalize="off"')}${inp('cf_mphone','Mobile phone','tel')}
+      <select id="cf_mrole" data-cf="1">${['parent','coach','staff'].map(r=>`<option value="${r}"${(val('cf_mrole')||'parent')===r?' selected':''}>${r==='staff'?'p1440 staff (can post memos, hide posts)':r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select>
+      <select id="cf_mteam" data-cf="1"><option value="">Their player’s team (optional)…</option>${teams.map(t=>`<option value="${esc(t.id)}"${val('cf_mteam')===t.id?' selected':''}>${esc((t.div||'')+' · '+t.name)}</option>`).join('')}</select>
+      ${inp('cf_mplayers','Player name(s) or note (optional)')}
+      <div class="btns"><button class="btn pri" data-act="cmadd">${val('cf_mid')?'Save':'Add &amp; approve'}</button>${val('cf_mid')?'<button class="btn" data-act="cmeditx">Cancel</button>':''}</div>${CM.err?`<div class="warnline" style="margin-top:8px">${esc(CM.err)}</div>`:''}</div>`;
+    if((a.reports||[]).length)h+=`<div class="card"><h2>Reported posts (${a.reports.length})</h2>${a.reports.map(r=>`<div class="cmem"><b>${esc(r.title)}</b> <span class="sm mut">by ${esc(r.by)}</span><div class="em">“${esc(r.reason||'no reason given')}” · ${esc(ago(r.at))}</div>
+      <div class="btns" style="margin-top:6px"><button class="btn warn" data-act="cmmod" data-id="${r.post}" data-a="hide">Hide post</button><button class="btn" data-act="cmmod" data-id="${r.post}" data-a="dismiss">Keep it</button></div></div>`).join('')}</div>`;
+    const appr=M.filter(m=>m.status==='approved');
+    h+=`<div class="card"><h2>Members (${appr.length} approved${a.players?' · '+a.players+' player emails blocked':''})</h2><input type="search" id="cf_mq" data-cf="1" placeholder="Search name, email or player" value="${esc(CM.mq||'')}">
+      <div id="cmmlist" style="margin-top:6px">${memListHTML()}</div></div>`;
+    return h}
+  function vComm(){const adm=isAdmin();const me=CM.me;let h=`<div class="cmh"><h1>💬 Community</h1><div class="sub">${esc(C().name||'p1440 Futures Tour')} · parents, coaches &amp; p1440 staff</div>`;
+    if(me)h+=`<div class="sm" style="margin-top:6px">Signed in as <b>${esc(me.label)}</b> · <button class="clink" data-act="cmout">Sign out</button></div>`;
+    else if(adm)h+=`<div class="sm" style="margin-top:6px">Admin view · posts you make are signed <b>p1440 Tour Director</b></div>`;
+    h+='</div>';
+    if(!me&&!adm)return h+memosPublicHTML()+loginHTML();
+    if(me&&me.needName)return h+nameHTML();
+    const pend=adm&&CM.adm?(CM.adm.members||[]).filter(m=>m.status==='pending').length:0;
+    h+=`<div class="cmtabs">${Object.keys(SEC).map(k=>`<button class="${CM.tab===k?'on':''}" data-act="cmtab" data-t="${k}">${SEC[k][0]} ${SEC[k][1]}</button>`).join('')}${adm?`<button class="${CM.tab==='members'?'on':''}" data-act="cmtab" data-t="members">👥 Members${pend?`<span class="cnt">${pend}</span>`:''}</button>`:''}</div>`;
+    return h+(CM.tab==='members'?membersHTML():boardHTML())}
+  window.vComm=vComm;
+  window.vHome=(function(o){return function(){if(S.view==='comm')return vComm();const h=o.apply(this,arguments);
+    if(S.div!=null&&divs().includes(S.div))return h;
+    const card=`<button class="cmhome" data-act="go" data-v="comm"><span class="i">💬</span><span class="sp"><div class="t">Community</div><div class="s">Tour Director memos · where to eat, stay &amp; visit · coaches’ corner</div></span><span class="mut" style="font-size:22px">›</span></button>`;
+    const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
+
+  // ---------- nav ----------
+  if(!VIEWS.some(v=>v[0]==='comm'))VIEWS.splice(1,0,['comm','Community']);
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);const w=document.querySelector('nav.navq .nqw');
+    if(w&&!document.getElementById('cmnav')){const b=document.createElement('button');b.id='cmnav';b.dataset.act='go';b.dataset.v='comm';b.textContent='💬 Community';w.appendChild(b)}
+    const qi=document.getElementById('nq');if(qi&&document.getElementById('cmnav'))qi.placeholder=role()==='scorer'?'Find my court':'Find your athlete';
+    return r}})(renderNav);
+  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{drawBanner()}catch(e){}return r}})(render);
+
+  // ---------- form fields survive re-renders ----------
+  document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cf)return;if(t.id==='cf_mq'){CM.mq=t.value;const l=document.getElementById('cmmlist');if(l)l.innerHTML=memListHTML();return}
+    CM.f[t.id]=t.type==='checkbox'?(t.checked?'1':''):t.value});
+  document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.cf)CM.f[t.id]=t.type==='checkbox'?(t.checked?'1':''):t.value});
+  const clr=(...ids)=>ids.forEach(i=>delete CM.f[i]);
+  const done=(msg)=>{CM.err='';if(msg)toast(msg);render()};
+  const fail=(e)=>{CM.err=ERR[e]||'Something went wrong — try again.';render()};
+
+  // ---------- actions ----------
+  Object.assign(A,{
+    cmopen:()=>A.go({v:'comm'}),
+    cmdis:d=>{const L=(lsg('p1440cdis')||'').split(',').filter(Boolean);L.push(d.id);lss('p1440cdis',L.slice(-50).join(','));const b=document.getElementById('cmban');if(b)b.remove()},
+    cmtab:d=>{CM.tab=d.t;CM.form=null;CM.err='';render();if(d.t==='members')loadAdm().then(render)},
+    cmtopic:d=>{CM.topic=d.t;render()},
+    cmform:d=>{CM.form=d.s||null;CM.err='';if(!d.s)clr('cf_title','cf_body','cf_url','cf_topic','cf_pin');render();if(d.s)setTimeout(()=>{const i=document.getElementById('cf_title');if(i)i.focus()},50)},
+    cmreqtog:()=>{CM.req=!CM.req;CM.err='';render()},
+    cmlogin:async()=>{const e=val('cf_email').trim(),l=val('cf_last4').replace(/\D/g,'');if(!e||l.length!==4){fail(!e?'email':'nomatch');return}
+      const r=await rpc('comm_login',{p_email:e,p_last4:l});if(!r.ok){fail(r.err);return}
+      CM.tok=r.token;lss('p1440ctok',r.token);CM.me=r.me;clr('cf_last4');CM.err='';await loadFeed();done('Welcome to the community')},
+    cmreq:async()=>{const a={p_email:val('cf_remail').trim(),p_first:val('cf_rfirst').trim(),p_last:val('cf_rlast').trim(),p_phone:val('cf_rphone'),p_role:val('cf_rrole')||'parent',p_players:val('cf_rplayers')};
+      const r=await rpc('comm_request',a);if(!r.ok){fail(r.err);return}
+      if(r.status==='approved'){const ph=a.p_phone.replace(/\D/g,'');const l=await rpc('comm_login',{p_email:a.p_email,p_last4:ph.slice(-4)});
+        if(l.ok){CM.tok=l.token;lss('p1440ctok',l.token);CM.me=l.me;CM.req=false;clr('cf_remail','cf_rfirst','cf_rlast','cf_rphone','cf_rplayers');await loadFeed();done('You’re in — welcome!');return}}
+      CM.req=false;clr('cf_rphone');CM.f.cf_email=a.p_email;CM.err='';render();toast('Request sent. You’ll be able to sign in once the Tour Director approves it.')},
+    cmname:async()=>{const r=await rpc('comm_set_name',{p_token:CM.tok,p_first:val('cf_first').trim(),p_last:val('cf_last').trim()});if(!r.ok){fail(r.err);return}CM.me=r.me;await loadFeed();done('Saved')},
+    cmout:async()=>{if(CM.tok)rpc('comm_logout',{p_token:CM.tok});CM.tok=null;CM.me=null;CM.posts=null;lss('p1440ctok',null);done('Signed out')},
+    cmsend:async d=>{if(CM.busy)return;CM.busy=true;try{const sec=d.s;const a={p_event:EV(),p_section:sec,p_title:val('cf_title'),p_body:val('cf_body'),p_url:val('cf_url'),p_topic:val('cf_topic')||null};
+      const r=isAdmin()&&!CM.me?await rpc('comm_admin_post',{p_code:adminCode(),...a,p_pinned:!!val('cf_pin')}):await rpc('comm_post',{p_token:CM.tok,...a});
+      if(!r.ok){fail(r.err==='denied'?'role':r.err);return}
+      clr('cf_title','cf_body','cf_url','cf_topic','cf_pin');CM.form=null;await Promise.all([loadFeed(),loadMemos()]);done(sec==='memo'?'Memo posted — it shows as a banner for everyone':'Posted')}finally{CM.busy=false}},
+    cmlike:async d=>{const p=(CM.posts||[]).find(x=>String(x.id)===String(d.id));if(!p)return;p.liked=!p.liked;p.likes=(p.likes||0)+(p.liked?1:-1);render();
+      const r=await rpc('comm_like',{p_token:CM.tok,p_id:+d.id});if(r.ok){p.liked=r.liked;p.likes=r.likes;render()}},
+    cmreport:async d=>{const why=window.prompt('What’s wrong with this post? (optional)','');if(why===null)return;const r=await rpc('comm_report',{p_token:CM.tok,p_id:+d.id,p_reason:why});toast(r.ok?'Thanks — the Tour Director will take a look':'Couldn’t send — try again')},
+    cmdel:async d=>{if(!window.confirm('Delete this post?'))return;const r=isAdmin()&&!CM.me?await rpc('comm_admin_postset',{p_code:adminCode(),p_id:+d.id,p_action:'delete'}):await rpc('comm_delete',{p_token:CM.tok,p_id:+d.id});
+      if(r.ok){await Promise.all([loadFeed(),loadMemos()]);done('Deleted')}else toast('Couldn’t delete')},
+    cmmod:async d=>{const r=isAdmin()?await rpc('comm_admin_postset',{p_code:adminCode(),p_id:+d.id,p_action:d.a}):await rpc('comm_hide',{p_token:CM.tok,p_id:+d.id,p_hidden:d.a==='hide'});
+      if(!r.ok){toast('Couldn’t update');return}await Promise.all([loadFeed(),loadMemos(),isAdmin()?loadAdm():null]);done({hide:'Hidden',show:'Visible again',pin:'Pinned',unpin:'Unpinned',dismiss:'Report closed'}[d.a])},
+    cmstat:async d=>{const r=await rpc('comm_admin_status',{p_code:adminCode(),p_id:+d.id,p_status:d.s});if(!r.ok){toast('Couldn’t update — unlock Admin again');return}
+      await loadAdm();done({approved:'Approved — they can sign in now',declined:'Declined',blocked:'Access removed'}[d.s])},
+    cmedit:d=>{const m=((CM.adm||{}).members||[]).find(x=>String(x.id)===String(d.id));if(!m)return;
+      Object.assign(CM.f,{cf_mid:String(m.id),cf_mfirst:m.first||'',cf_mlast:m.last||'',cf_memail:m.email,cf_mphone:'',cf_mrole:m.role,cf_mteam:(m.teams||[])[0]||'',cf_mplayers:m.players||''});CM.err='';render();
+      const f=document.getElementById('cf_mfirst');if(f)f.scrollIntoView({block:'center'});toast('Leave the phone empty to keep the one on file')},
+    cmeditx:()=>{clr('cf_mid','cf_mfirst','cf_mlast','cf_memail','cf_mphone','cf_mrole','cf_mteam','cf_mplayers');CM.err='';render()},
+    cmadd:async()=>{const data={email:val('cf_memail').trim(),first:val('cf_mfirst').trim(),last:val('cf_mlast').trim(),phone:val('cf_mphone'),role:val('cf_mrole')||'parent',status:'approved',players:val('cf_mplayers')};
+      if(val('cf_mteam'))data.teams=[val('cf_mteam')];if(!data.phone)delete data.phone;
+      if(!val('cf_mid')&&!data.phone){fail('phone');return}
+      let r=await rpc('comm_admin_member',{p_code:adminCode(),p_data:data});
+      if(r.err==='player'){if(!window.confirm('That email belongs to a player’s own VBL account. Approve it anyway as a '+data.role+'?'))return;data.force=true;r=await rpc('comm_admin_member',{p_code:adminCode(),p_data:data})}
+      if(!r.ok){fail(r.err==='denied'?'login':r.err);return}
+      clr('cf_mid','cf_mfirst','cf_mlast','cf_memail','cf_mphone','cf_mrole','cf_mteam','cf_mplayers');await loadAdm();done(`${data.first||data.email} approved — they sign in with their email + last 4 of that phone`)}
+  });
+
+  // ---------- timers ----------
+  // on phones a tapped button may not take focus from a text box, and the app waits while someone is typing:
+  // every Community button closes the keyboard first so the screen updates right away
+  Object.keys(A).filter(k=>/^cm/.test(k)).forEach(k=>{const f=A[k];A[k]=function(d){const a=document.activeElement;if(a&&a.blur&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))a.blur();return f.apply(this,arguments)}});
+  A.go=(function(o){return function(d){const r=o.apply(this,arguments);if(d&&d.v==='comm'){CM.err='';(async()=>{await loadMe();await refresh();if(isAdmin())loadAdm().then(()=>{if(S.view==='comm')render()})})()}return r}})(A.go);
+  const vis=()=>document.visibilityState!=='hidden';
+  setInterval(()=>{if(vis())loadMemos()},60000);
+  setInterval(()=>{if(vis()&&S.view==='comm'&&!typing()&&!CM.form)refresh()},30000);
+  loadMemos();loadMe().then(()=>{if(S.view==='comm')refresh()});
+})();
