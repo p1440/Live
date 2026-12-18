@@ -5,6 +5,8 @@
 //  - If two scorers enter points at once, both sets of points are combined.
 //  - Viewers fetch only what changed every few seconds instead of getting every point pushed to them.
 //  Switch: ?v2=1 turns it on for this phone, ?v2=0 turns it off. V2_DEFAULT turns it on for everyone.
+// Dec 17: load the Community page (patch3.js) first thing, so it loads even if something below fails. It runs after this file finishes.
+(function(){if(location.protocol.indexOf('http')!==0)return;var s=document.createElement('script');s.src='patch3.js?v='+Date.now();s.onload=function(){try{bump();renderNav();render()}catch(e){}};document.body.appendChild(s)})();
 const V2_DEFAULT=true;
 const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setItem('p1440v2','1');if(/[?&]v2=0\b/.test(location.search))localStorage.setItem('p1440v2','0');const f=localStorage.getItem('p1440v2');return f==='1'||(V2_DEFAULT&&f!=='0')}catch(e){return V2_DEFAULT}})();
 (function(){
