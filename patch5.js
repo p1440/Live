@@ -11,6 +11,7 @@
 //  Courts tab: ✕ closes a flag on this phone (comes back after 2 hours if the problem is still there); "Show N closed" brings them back.
 //  Admin ✏️ Edit on pool-page match rows + Quick edit on the match screen: type set scores or ⇄ flip, works on locked pools.
 //  Scorer screen: 🎥/✏️ info moves below the score so both teams' scores sit on the same row.
+//  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -177,6 +178,12 @@
         const eb=tp.querySelector('button[data-act="tinfo"]');if(eb){const wrap=eb.parentElement&&eb.parentElement.parentElement===tp?eb.parentElement:eb;box.appendChild(wrap)}
         if(box.childNodes.length)tp.appendChild(box)});
       return w.innerHTML}catch(e){return h}}})(vScore);
+
+  // ---------- Playoff labels: "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)" (Dec 19) ----------
+  const relab=L=>{(L||[]).forEach(d=>{if(d&&typeof d.lab==='string'){const m=d.lab.match(/^(Play-in|Round 1|Round of \d+|Quarterfinal|Semifinal|Consolation) (\d+)$/);if(m)d.lab=m[1]+' ('+m[2]+')'}});return L};
+  window.bracketDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(bracketDefs);
+  window.consDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(consDefs);
+  bump();
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
