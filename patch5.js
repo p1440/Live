@@ -12,6 +12,7 @@
 //  Admin ✏️ Edit on pool-page match rows + Quick edit on the match screen: type set scores or ⇄ flip, works on locked pools.
 //  Scorer screen: 🎥/✏️ info moves below the score so both teams' scores sit on the same row.
 //  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
+//  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -184,6 +185,15 @@
   window.bracketDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(bracketDefs);
   window.consDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(consDefs);
   bump();
+
+  // ---------- Admin view: playoff bracket rows show where each seed came from, short code like "1stP1" (Dec 19) ----------
+  {const st=document.createElement('style');st.textContent='.br .org{margin-left:auto;flex:none;padding-left:6px;font-size:12px;font-weight:800;color:#17707a;background:#e6f4f4;border-radius:6px;padding:1px 5px}';document.head.appendChild(st)}
+  const pnum=q=>{const m=String((q&&q.name)||'').match(/(\d+)\s*$/);return m?m[1]:''};
+  function seedCode(p,i){const sl=(p.slots||[])[i];if(!sl)return'';try{
+      if(sl.p){const q=pool(sl.p);return q?ord(sl.place)+'P'+pnum(q):''}
+      if(sl.rank){const r=rankTable(sl);const row=r&&r.rows&&r.rows[sl.i];return row&&row.pool?ord(sl.place||2)+'P'+pnum(row.pool):''}}catch(e){}return''}
+  window.bracketView=(function(o){return function(p){let h=o.apply(this,arguments);if(!isAdmin()||!p||p.format!=='bracket')return h;
+    return h.replace(/(<span class="sd">(\d+)<\/span><span class="nm">[^<]*<\/span>)/g,(all,x,n)=>{const c=seedCode(p,+n-1);return c?x+`<span class="org">${esc(c)}</span>`:all})}})(bracketView);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
