@@ -86,7 +86,7 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
   window.kickAll=kickAll;
   async function run(id){let delay=1000;
     while(SY.pend[id]&&!SY.blocked){const p=SY.pend[id];const sent=p.data;const isTi=id.startsWith('ti-');
-      const code=isTi?'':(realAdmin()&&adminCode()?adminCode():scode());
+      const code=isTi?(realAdmin()&&adminCode()?adminCode():(typeof livePass==='function'?livePass(id.slice(3)):'')):(realAdmin()&&adminCode()?adminCode():scode());
       let r;try{r=await SB.rpc('save_match',{p_code:code,p_id:id,p_data:sent,p_base:p.ver||0})}catch(e){r={error:e}}
       if(r.error){setState('offline');await sleep(delay);delay=Math.min(delay*2,15000);continue}
       const d=r.data||{};
@@ -98,6 +98,7 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
         const merged=merge3(p.base,SY.pend[id].data,remote);SY.srv[id]=remote;SY.ver[id]=d.v||0;SY.pend[id]={data:merged,base:remote?clone(remote):null,ver:d.v||0};
         S.matches={...S.matches,[id]:merged};persist();bump();render();if(!isTi){SY.merged++;toast('Combined with another scorer’s entry on this court')}continue}
       if(d.err==='code'){SY.blocked=true;setState('code');askScorerCode();return}
+      if(d.err==='verify'){delete SY.pend[id];const sv=SY.srv[id];const mm={...S.matches};if(sv)mm[id]=sv;else delete mm[id];S.matches=mm;persist();bump();render();toast('🔐 Verify on your team page to change 🎥 ✏️');continue}
       if(d.err==='locked'){delete SY.pend[id];const sv=SY.srv[id];const mm={...S.matches};if(sv)mm[id]=sv;else delete mm[id];S.matches=mm;persist();bump();render();toast('🔒 This pool is locked. Ask the Tour Director to change a score.');continue}
       if(d.err==='bad'){delete SY.pend[id];persist();toast('That change couldn’t be saved');continue}
       setState('offline');await sleep(delay);delay=Math.min(delay*2,15000)}}
