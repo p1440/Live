@@ -7,6 +7,7 @@
 //  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
 //  Super admin: ➕ Add player on the Team Page (replace a dropped player; saves roster + contacts).
 //  Round 2+ pool standings show where each team finished, e.g. "18U Pool 1 1st".
+//  All-pools view: extra ad between pools 9 & 10 when a round has 10+ pools (18U/16U Round 2).
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -111,6 +112,12 @@
       const k='data-act="team" data-id="'+id+'">',at=h.indexOf(k);if(at<0)return;const j=h.indexOf('<br>',at);if(j<0)return;
       h=h.slice(0,j+4)+'<span class="chip fin">'+esc(q.name+' '+ord(sl.place))+'</span> '+h.slice(j+4)})}catch(e){}return h}})(poolCard);
   {const st=document.createElement('style');st.textContent='.chip.fin{background:#e6f4f4;color:#17707a;font-weight:700}';document.head.appendChild(st)}
+
+  // ---------- "All pools" view: second ad between pools 9 & 10 (Round 2 in 18U/16U: 4th-place finishers start at pool 10) (Dec 19) ----------
+  window.vDiv=(function(o){return function(){let h=o.apply(this,arguments);try{if(S.pool||String(S.rnd||'').startsWith('b:'))return h;
+      const k='<div class="pov">';let at=-1;for(let n=0;n<10;n++){at=h.indexOf(k,at+1);if(at<0)return h}
+      const f=adCard('ad1'),sl=adCard('ad2');if(f&&sl){const e=h.lastIndexOf(f);if(e>at)h=h.slice(0,e)+sl+h.slice(e+f.length)}// keep the ads alternating: Slunks, Franklin, Slunks
+      return h.slice(0,at)+f+h.slice(at)}catch(e){return h}}})(vDiv);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
