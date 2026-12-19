@@ -4,6 +4,7 @@
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
 //  Insights and Setup tabs show only for the super admin.
+//  The p1440 APP box on the home page is hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
 (function(){if(window.OV||window.__p5)return;window.__p5=1;let tries=0;
@@ -38,6 +39,8 @@
   let lt=[];const openAdm=()=>{S.modal={t:'admin'};renderModal();setTimeout(()=>{const i=document.getElementById('acode');if(i)i.focus()},50)};
   document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('header .logo');if(!l)return;const t=Date.now();lt=lt.filter(x=>t-x<3000);lt.push(t);if(lt.length>=5){lt=[];openAdm()}});
   if(/[?&]admin\b/.test(location.search)&&!realAdmin())setTimeout(openAdm,300);
+  // The p1440 APP box on the home page is for signed-in parents/players and staff, not the public (Dec 19)
+  window.vHome=(function(o){return function(){let h=o.apply(this,arguments);if(role()==='public'&&S.view!=='comm')h=h.replace(/<button class="cmhome"[\s\S]*?<\/button>/,'');return h}})(vHome);
   // Insights and Setup tabs are for the super admin only (Dec 19)
   const SUPV=['insights','setup'];
   window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!isSuper())S.view='home';return o.apply(this,arguments)}})(render);
