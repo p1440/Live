@@ -4,6 +4,7 @@
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
 //  Insights and Setup tabs show only for the super admin.
+//  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
 (function(){if(window.OV||window.__p5)return;window.__p5=1;let tries=0;
  function go(){if(!(typeof window.livePasses==='function'&&typeof A!=='undefined'&&A.fun&&typeof renderModal0==='function')){if(++tries<300)setTimeout(go,100);return}
@@ -30,6 +31,13 @@
     if(mb){if(va==='admin')mb.style.display='none';else{mb.style.display='';const mm=va==='scorer'?me():null;mb.className='admbtn'+(mm?' me':'');mb.textContent=mm?'👤 '+(mm.first||'Me'):'Sign in'}}
     if(ab&&va!=='admin'){ab.className='admbtn';ab.textContent='🔒 Admin'}
     return r}})(renderNav);
+  // Parents and players only see "Sign in" at the top right. The 🔒 Admin pill shows only on unlocked admin phones (in Admin view).
+  // To unlock a phone: tap the p1440 logo 5 times quickly, or open the site with ?admin at the end.
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);const ab=document.getElementById('admbtn');
+    if(ab)ab.style.display=(realAdmin()&&viewAs()==='admin')?'':'none';return r}})(renderNav);
+  let lt=[];const openAdm=()=>{S.modal={t:'admin'};renderModal();setTimeout(()=>{const i=document.getElementById('acode');if(i)i.focus()},50)};
+  document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('header .logo');if(!l)return;const t=Date.now();lt=lt.filter(x=>t-x<3000);lt.push(t);if(lt.length>=5){lt=[];openAdm()}});
+  if(/[?&]admin\b/.test(location.search)&&!realAdmin())setTimeout(openAdm,300);
   // Insights and Setup tabs are for the super admin only (Dec 19)
   const SUPV=['insights','setup'];
   window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!isSuper())S.view='home';return o.apply(this,arguments)}})(render);
