@@ -12,6 +12,7 @@
 //  Admin ✏️ Edit on pool-page match rows + Quick edit on the match screen: type set scores or ⇄ flip, works on locked pools.
 //  Scorer screen: 🎥/✏️ info moves below the score so both teams' scores sit on the same row.
 //  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
+//  Playoff brackets get a Seeds list under the bracket with each team's Round 2 finish.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -184,6 +185,17 @@
   window.bracketDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(bracketDefs);
   window.consDefs=(function(o){return function(){return relab(o.apply(this,arguments))}})(consDefs);
   bump();
+
+  // ---------- Playoffs: Seeds list showing where each team came from in Round 2 (Dec 19) ----------
+  function slotOrigin(p,i){const sl=(p.slots||[])[i];if(!sl)return'';try{
+      if(sl.p){const q=pool(sl.p);return q?q.name+' '+ord(sl.place):''}
+      if(sl.rank){const r=rankTable(sl);const row=r&&r.rows&&r.rows[sl.i];return row&&row.pool?row.pool.name+' '+ord(sl.place||2)+' · #'+(sl.i+1)+' of '+ord(sl.place||2)+'-place teams':''}}catch(e){}return''}
+  {const st=document.createElement('style');st.textContent='.seedrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.seedrow:first-of-type{border-top:0}.seedrow .sn{width:24px;flex:none;font-weight:800;color:var(--mut);text-align:right}.seedrow .sb2{flex:1;font-size:14px;line-height:1.3}.seedrow .chip{margin-top:3px;display:inline-block}';document.head.appendChild(st)}
+  function seedsCard(p){const n=(p.slots||[]).length;if(!n)return'';let rows='';
+    for(let i=0;i<n;i++){const id=slotTeam(p,i);const o=slotOrigin(p,i);
+      rows+=`<div class="seedrow"><div class="sn">${i+1}</div><div class="sb2">${id?`<span class="tlink b" data-act="team" data-id="${id}">${esc(tname(id))}</span>`:`<span class="mut">${esc(slotLabel(p,i))}</span>`}${o?`<div><span class="chip fin">${esc(o)}</span></div>`:''}</div></div>`}
+    return`<div class="card"><h2>Seeds · where teams came from</h2>${rows}</div>`}
+  window.vPools=(function(o){return function(dv,only){let h=o.apply(this,arguments);try{const p=only&&pool(only);if(p&&p.format==='bracket'&&(p.slots||[]).length)h+=seedsCard(p)}catch(e){}return h}})(vPools);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
