@@ -4,6 +4,7 @@
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
 //  Insights and Setup tabs show only for the super admin.
+//  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  The p1440 APP box (home) and the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
@@ -11,13 +12,18 @@
  function go(){if(!(typeof window.livePasses==='function'&&typeof A!=='undefined'&&A.fun&&typeof renderModal0==='function')){if(++tries<300)setTimeout(go,100);return}
   const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   window.livePass=t=>(t&&livePasses()[t])||(isAdmin()?lsg('p1440apass'):'')||'';
+  // Super admin in Scorer view = a verified parent/player of the team picked under 👤 (Your athlete's team). Other teams show the verify box.
+  const lp0=window.livePasses;
+  window.livePasses=function(){const P={...lp0()};try{if(window.isSuper&&isSuper()&&viewAs()==='scorer'){const t=(me()||{}).team,k=lsg('p1440apass');if(t&&k&&!P[t])P[t]=k}}catch(e){}return P};
+  async function mintAPass(){if(lsg('p1440apass')||!SB2c)return;try{const r=await SB2c.rpc('live_admin_pass',{p_code:adminCode()});const d=r&&r.data;if(d&&d.ok&&d.token){localStorage.setItem('p1440apass',d.token);bump();render()}}catch(e){}}
+  const SB2c=window.SB2;
   // ---------- super admin (Dec 19): Admin · Scorer · Public switch centered at the top ----------
   // Checked on the server with the code this phone unlocked with. Regular admins never see anything about it.
   const SBc=window.SB2;S.supOK=false;try{localStorage.removeItem('p1440super')}catch(e){}
   const isSuper=()=>realAdmin()&&S.supOK===true;window.isSuper=isSuper;
   const toAdmin=()=>{if(lsg('p1440view')&&lsg('p1440view')!=='admin'){try{localStorage.setItem('p1440view','admin')}catch(e){}S.viewAs='admin'}};
   async function checkSuper(){const c=adminCode();let ok=false;if(c&&SBc){try{const r=await SBc.rpc('super_check',{p_code:c});ok=!r.error&&r.data===true}catch(e){}}
-    S.supOK=ok;if(!ok)toAdmin();try{bump();renderNav();render()}catch(e){}}
+    S.supOK=ok;if(!ok)toAdmin();else mintAPass();try{bump();renderNav();render()}catch(e){}}
   window.checkSuper=checkSuper;
   const sst=document.createElement('style');sst.textContent='#vsw{display:flex;justify-content:center;align-items:center;gap:8px;padding:7px 10px 0}#vsw .vl{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--mut)}'+
     '.vseg{display:inline-flex;border:1.5px solid var(--deep);border-radius:99px;overflow:hidden}.vseg button{border:0;background:#fff;padding:5px 13px;font-weight:800;font-size:13px;color:var(--deep)}.vseg button+button{border-left:1.5px solid var(--deep)}.vseg button.on{background:var(--deep);color:#fff}'+
