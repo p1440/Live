@@ -15,6 +15,7 @@
 //  (enforced on the server in save_match via event_config.locks). Unlock any time. Playoffs still fill in automatically.
 //  🎥 ✏️ + overlay (Dec 19): only a verified player/parent (roster mobile number → pass for that team) or the admin can edit a team's
 //  link/note/colors or get its score overlay link. Everyone can still see links and notes. Overlay URLs carry the pass (&k=…).
+//  Reset match (Dec 19) also clears side A/B, switch prompts, scorekeeper badges, 10-4 flag, retirement.
 //  Sides (Dec 18): scorer picks Side A/B per set; "Switched ✓" flips both teams for everyone (saved with the match); the team on
 //  side A shows on the left of the scorer screen; overlay shows the side + jersey color dots (initials when colors clash).
 // ===== Dec 18: court sides (A/B) + jersey color dots — shared helpers, also used by the score overlay =====
@@ -348,10 +349,19 @@
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
     vopen:d=>{vSheet(d.id)},
+    // Dec 19: "Reset match" also clears sides, switch prompts, scorekeeper badges, the 10-4 flag and a retirement
+    mreset:d=>{const mi=findMatch(d.id);if(!mi||!mi.m)return;const zero=(mi.m.sets||[]).every(x=>!x||(!x[0]&&!x[1]))&&!(mi.m.timeouts||[]).length;
+      if(!isAdmin()&&!zero){toast('Only an admin can reset a match that has points');return}
+      if(!confirm(zero?'Set this match back to not started?':'Erase all points, timeouts and the result for this match and set it back to not started?'))return;
+      editMatch(d.id,m=>{['startedAt','finishedAt','forfeit','techs','setEnd','meds','medical','workTeam','ord','noShowTeam','sideA','sideSet','swk','fun','t104','retired'].forEach(k=>delete m[k]);m.sets=[[0,0],[0,0],[0,0]];m.timeouts=[];m.reset=now()});
+      Object.keys(SWACK).forEach(k=>{if(k.indexOf(d.id+':')===0)delete SWACK[k]});SWBUZZ='';
+      toast('Match reset to not started')},
     nomopen:d=>{if(!isAdmin())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
     awpick:d=>{if(!isAdmin())return;const c=clone(C());const L=c.allTour||[];const has=L.some(x=>(x.id||x)===d.id);c.allTour=has?L.filter(x=>(x.id||x)!==d.id):[...L,{id:d.id}];saveCfg(c);toast(has?'Removed from All-Tournament Team':tname(d.id)+' added to the All-Tournament Team')},
     awhide:async d=>{const r=await rpc('badge_nom_hide',{p_code:adminCode(),p_id:+d.id,p_hidden:d.h==='1'});if(!(r&&r.ok)){toast('Couldn’t update');return}await Promise.all([loadAdm(),loadNoms()]);memo.bdg=null;render()}
   });
+  // "Clear all scores" also forgets this phone's switch-sides prompts
+  if(A.clear)A.clear=(function(o){return async function(){const r=await o.apply(this,arguments);Object.keys(SWACK).forEach(k=>delete SWACK[k]);SWBUZZ='';try{localStorage.removeItem('p1440flip')}catch(e){}Object.keys(SWFL).forEach(k=>delete SWFL[k]);return r}})(A.clear);
   A.go=(function(o){return function(d){const r=o.apply(this,arguments);if(d&&d.v==='badges'){loadAdm().then(()=>{if(S.view==='badges')render()})}return r}})(A.go);
   A.team=(function(o){return function(d){BG.sel=null;BG.all=false;loadNoms();return o.apply(this,arguments)}})(A.team);
   setInterval(()=>{if(document.visibilityState!=='hidden')loadNoms()},60000);
