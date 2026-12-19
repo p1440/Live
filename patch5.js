@@ -9,6 +9,7 @@
 //  Round 2+ pool standings show where each team finished, e.g. "18U Pool 1 1st".
 //  All-pools view: extra ad between pools 9 & 10 when a round has 10+ pools (18U/16U Round 2).
 //  Courts tab: ✕ closes a flag on this phone (comes back after 2 hours if the problem is still there); "Show N closed" brings them back.
+//  Admin ✏️ Edit on pool-page match rows + Quick edit on the match screen: type set scores or ⇄ flip, works on locked pools.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -139,6 +140,33 @@
   A.flagxall=()=>{const o=fxGet();visFlags().forEach(f=>{o[fkey(f)]=Date.now()});fxSet(o);renderNav();render()};
   // Courts tab red count = flags still open on this phone
   window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);try{const cb=document.querySelector('#nav button[data-v="courts"] .cnt');if(cb){const dx=fxGet();const n=visFlags().filter(f=>!dx[fkey(f)]).length;if(n)cb.textContent=n;else cb.remove()}}catch(e){}return r}})(renderNav);
+
+  // ---------- Admin: ✏️ quick score edit from the pool page and match screen (works on locked pools) (Dec 19) ----------
+  {const st=document.createElement('style');st.textContent='#qe{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center}#qe .sh{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px 22px;max-height:92vh;overflow:auto}#qe table{width:100%;border-collapse:collapse;margin:8px 0}#qe td{padding:4px 3px}#qe td.n{font-weight:700;font-size:14px;line-height:1.2}#qe input{width:54px;text-align:center;font-size:20px;font-weight:800;padding:8px 2px}#qe th{font-size:12px;color:var(--mut);font-weight:700}.qeb{border:1px solid var(--line);background:#fff;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:700;color:var(--deep);margin-left:6px}';document.head.appendChild(st)}
+  function qeOpen(id){const mi=findMatch(id);if(!mi||!isAdmin())return;const m=mi.m||{};const sets=(m.sets||[]).concat([[0,0],[0,0],[0,0]]).slice(0,3);
+    const v=x=>x?String(x):'';const cell=(i,k)=>`<input type="text" inputmode="numeric" pattern="[0-9]*" id="qe_${i}_${k}" value="${v(sets[i][k])}" maxlength="2">`;
+    const row=(k,nm)=>`<tr><td class="n">${esc(nm)}</td>${[0,1,2].map(i=>`<td>${cell(i,k)}</td>`).join('')}</tr>`;
+    let el=document.getElementById('qe');if(!el){el=document.createElement('div');el.id='qe';document.body.appendChild(el)}
+    el.innerHTML=`<div class="sh"><h3 style="margin:0">✏️ Edit score</h3><div class="sm mut">${esc(mi.p.name)} · ${esc(isBr(mi.p)?mi.d.lab:'M'+mi.n)}${poolLocked&&poolLocked(mi.p)?' · 🔒 locked pool (admin can still edit)':''}</div>
+      <table><tr><th></th><th>Set 1</th><th>Set 2</th><th>Set 3</th></tr>${row(0,mi.aL||tname(mi.a))}${row(1,mi.bL||tname(mi.b))}</table>
+      <div class="btns" style="margin-top:4px"><button class="btn" data-act="qeflip">⇄ Flip scores</button></div>
+      <div class="sm mut" style="margin:6px 0 2px">Flip swaps every set between the two teams. Leave Set 3 blank if it wasn't played.</div>
+      <div class="btns"><button class="btn pri" data-act="qesave" data-id="${esc(id)}">Save</button><button class="btn" data-act="qeclose">Cancel</button></div></div>`;
+    el.onclick=e=>{if(e.target===el)qeClose()}}
+  function qeClose(){const el=document.getElementById('qe');if(el)el.remove()}
+  A.qeopen=d=>qeOpen(d.id);A.qeclose=qeClose;
+  A.qeflip=()=>{[0,1,2].forEach(i=>{const a=document.getElementById('qe_'+i+'_0'),b=document.getElementById('qe_'+i+'_1');if(a&&b){const t=a.value;a.value=b.value;b.value=t}})};
+  A.qesave=d=>{const mi=findMatch(d.id);if(!mi||!isAdmin())return;const g=(i,k)=>{const x=((document.getElementById('qe_'+i+'_'+k)||{}).value||'').replace(/\D/g,'');return x===''?0:Math.min(99,+x)};
+    const sets=[0,1,2].map(i=>[g(i,0),g(i,1)]);const wasFinal=!!(mi.m&&mi.m.finishedAt);const t=tally({sets});
+    if(wasFinal&&!t.done){toast('These scores don’t finish the match. Check each set (someone needs 2 sets).');return}
+    editMatch(d.id,m=>{m.sets=sets;if(!m.startedAt)m.startedAt=now();if(t.done&&!m.finishedAt&&wasFinal)m.finishedAt=now();m.qedit=(m.qedit||0)+1});
+    qeClose();toast('✓ Score saved: '+sets.filter(s=>s[0]||s[1]).map(s=>s[0]+'-'+s[1]).join(', '))};
+  // ✏️ on each started/finished match row on the pool page (admin only)
+  window.vPools=(function(o){return function(){let h=o.apply(this,arguments);if(!isAdmin())return h;
+    return h.replace(/(<div class="mrow[^"]*" data-act="open" data-id="([^"]+)"><div class="h">[\s\S]*?)(<\/div>)/g,(all,pre,id,end)=>{const mi=findMatch(id);if(!mi||mi.st==='up')return all;return pre+`<button class="qeb" data-act="qeopen" data-id="${esc(id)}">✏️ Edit</button>`+end})}})(vPools);
+  // and next to "Reopen to correct" on the match screen
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!isAdmin())return h;const k='data-act="reopen" data-id="';const i=h.indexOf(k);if(i<0)return h;const id=h.slice(i+k.length,h.indexOf('"',i+k.length));const e=h.indexOf('</button>',i)+9;
+    return h.slice(0,e)+`<button class="btn pri" data-act="qeopen" data-id="${esc(id)}">✏️ Quick edit</button>`+h.slice(e)}})(vScore);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
