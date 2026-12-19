@@ -6,6 +6,7 @@
 //  Insights, Setup and p1440 APP tabs show only in ⭐ Super view. The switch is ⭐ Super · Admin · Scorer · Public (Admin = what a regular admin sees).
 //  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
 //  Super admin: ➕ Add player on the Team Page (replace a dropped player; saves roster + contacts).
+//  Round 2+ pool standings show where each team finished, e.g. "18U Pool 1 1st".
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -103,6 +104,11 @@
     try{await store.saveContacts(adminCode(),ct);S.contacts=ct}catch(e){toast('Contacts not saved: '+((e&&e.message)||'try again'));return}
     S.addpl=null;saveCfg(c);toast(out?`✓ ${name} replaced ${out}`:`✓ ${name} added`)};
   window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);if(!superView()||!S.team)return h;const k='<div class="card"',i=h.indexOf(k),j=i<0?-1:h.indexOf(k,i+1);const x=addPlCard(S.team);return j<0?h+x:h.slice(0,j)+x+h.slice(j)}})(vTeam);
+
+  // ---------- Round 2+ pools keep each team's finish, e.g. "18U Pool 1 1st" (Dec 19) ----------
+  window.poolCard=(function(o){return function(p){let h=o.apply(this,arguments);try{(p.slots||[]).forEach((sl,i)=>{if(!sl||!sl.p)return;const id=slotTeam(p,i);const q=pool(sl.p);if(!id||!q)return;
+      const re=new RegExp('(data-act="team" data-id="'+id+'">[^<]*</b><br>)');h=h.replace(re,'$1<span class="chip fin">'+esc(q.name+' '+ord(sl.place))+'</span> ')})}catch(e){}return h}})(poolCard);
+  {const st=document.createElement('style');st.textContent='.chip.fin{background:#e6f4f4;color:#17707a;font-weight:700}';document.head.appendChild(st)}
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
