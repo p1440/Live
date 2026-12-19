@@ -13,7 +13,8 @@
 //  Badge fix (Dec 18): "➖ Fix" next to the badge labels turns on minus mode for that team (red buttons); taps take one away; off after 20 s.
 //  Pool lock (Dec 18): admin locks a pool (pool play only) from the pool card; then only the admin code can change its scores
 //  (enforced on the server in save_match via event_config.locks). Unlock any time. Playoffs still fill in automatically.
-//  🎥 ✏️ (Dec 18): phones with the scorer code can add/edit any team's live link + jersey note; players/parents edit only their own team.
+//  🎥 ✏️ + overlay (Dec 19): only a verified player/parent (roster mobile number → pass for that team) or the admin can edit a team's
+//  link/note/colors or get its score overlay link. Everyone can still see links and notes. Overlay URLs carry the pass (&k=…).
 //  Sides (Dec 18): scorer picks Side A/B per set; "Switched ✓" flips both teams for everyone (saved with the match); the team on
 //  side A shows on the left of the scorer screen; overlay shows the side + jersey color dots (initials when colors clash).
 // ===== Dec 18: court sides (A/B) + jersey color dots — shared helpers, also used by the score overlay =====
@@ -43,6 +44,19 @@
    '#ovl .ovside{display:inline-block;background:#fff;color:#0a202c;border-radius:1vw;padding:.1vw 1.2vw;font-size:3.4vw;font-weight:900;margin-right:1.6vw;vertical-align:.3vw}'+
    '#ovl .ovsl{opacity:.6;margin:0 .6vw}';
   document.head.appendChild(st);
+  // verified passes (Dec 19): {teamId: token} from "Verify it's me"; admin pass works for every team
+  const lsg0=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  window.livePasses=()=>{try{return JSON.parse(lsg0('p1440pass'))||{}}catch(e){return{}}};
+  window.livePass=t=>(t&&livePasses()[t])||lsg0('p1440apass')||'';
+  // overlay gate: ?overlay=<team>&k=<pass> (court overlays need the admin pass)
+  if(window.OV){const k=new URLSearchParams(location.search).get('k')||'';window.__ovLocked=true;
+    const sx=document.createElement('style');sx.textContent='#ovl .ovmsg{background:rgba(10,32,44,.86);color:#fff;border-radius:2.6vw;padding:2vw 3vw;font-size:3.4vw;font-weight:700}';document.head.appendChild(sx);
+    const lockMsg=()=>{const el=document.getElementById('ovl');if(el){el.innerHTML='<div class="ovmsg">🔒 This score overlay is for verified players and parents. Get your link on your team page in p1440 Live.</div>';el.dataset.h=''}};
+    (async()=>{let ok=false;for(let i=0;i<5&&!ok;i++){try{const cl=window.SB2||(window.supabase&&supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}}));
+        const r=await cl.rpc('live_pass_ok',{p_token:k,p_team:OV.team||null});if(!r.error){ok=r.data===true;break}}catch(e){}await new Promise(r=>setTimeout(r,3000))}
+      window.__ovLocked=!ok;if(ok){try{const el=document.getElementById('ovl');if(el)el.dataset.h='';drawOv()}catch(e){}}else lockMsg()})();
+    if(typeof drawOv==='function')window.drawOv=(function(o){return function(){if(window.__ovLocked)return;return o.apply(this,arguments)}})(drawOv);
+    const el=document.getElementById('ovl');if(el){el.innerHTML='';el.dataset.h=''}}
   // overlay: side chip + last names with color dots
   if(typeof ovHTML==='function')window.ovHTML=(function(o){return function(){let h=o.apply(this,arguments);try{const mi=ovPick();if(!mi||!mi.a||!mi.b)return h;
     const clash=jClash([mi.a,mi.b]);let n=0;
@@ -165,6 +179,7 @@
    '.bdg.pend .md{background:#fff;border-style:dashed}.bdg.pend .nm{color:var(--deep)}.bdg.lock .md{background:#f3f4f5;border:2px dashed #c9ced2;filter:grayscale(1);opacity:.55}.bdg.lock .nm{color:var(--mut);font-weight:600}'+
    '.bdg.on .md{outline:3px solid var(--teal);outline-offset:2px}.bdet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.bdet ul{margin:4px 0 0 16px;padding:0}'+
    '.nomban{border:2px solid #7f77dd;background:#f4f3ff;border-radius:14px;padding:10px 12px;margin:0 0 12px}.nomban b{color:#3c3489}'+
+   '#vsheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}#vsheet .sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:520px}'+
    '#nomsheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}#nomsheet .sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:520px;max-height:88vh;overflow:auto}'+
    '#nomsheet label.opt{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}#nomsheet textarea{width:100%;min-height:70px;margin-top:8px;box-sizing:border-box}';
   document.head.appendChild(st);
@@ -266,10 +281,32 @@
   window.vPools=(function(o){return function(){let h=o.apply(this,arguments);P().forEach(p=>{const b=lockBar(p);if(!b)return;const d=defs(p)[0];if(!d)return;const k=h.indexOf('data-act="open" data-id="'+mid(p,d.n)+'"');if(k<0)return;const r=h.lastIndexOf('<div class="mrow',k);if(r<0)return;h=h.slice(0,r)+b+h.slice(r)});return h}})(vPools);
   window.editMatch=(function(o){return function(id){const mi=findMatch(id);if(mi&&isLocked(mi.p)&&!isAdmin()){toast('🔒 '+shortName(mi.p)+' is locked. Ask the Tour Director to change a score.');return}return o.apply(this,arguments)}})(editMatch);
 
-  // ---------- 🎥 ✏️ for scorers ----------
-  // Players and parents still edit only their own team (team page). A phone with the scorer code (refs, work teams) can add or fix
-  // any team's live link and jersey note, e.g. on the score screen. Everyone, signed in or not, sees the links and notes.
-  window.canEditTeam=(function(o){return function(id){return o.apply(this,arguments)||(canScore()&&!!id&&!!lsg('p1440scode')&&(C().teams||[]).some(t=>t.id===id))}})(canEditTeam);
+  // ---------- 🎥 ✏️ + overlay: verified player/parent (own team) or admin (all) — Dec 19 ----------
+  // Everyone still SEES links and notes. Editing needs a pass: the roster mobile number (player's or parent's) for that team.
+  window.canEditTeam=function(id){return isAdmin()||(!!id&&!!livePasses()[id])};
+  const ovOK=id=>isAdmin()||!!livePasses()[id];
+  if(typeof ovURL==='function')window.ovURL=(function(o){return function(id){const k=livePass(id);return o.apply(this,arguments)+(k?'&k='+encodeURIComponent(k):'')}})(ovURL);
+  let apassBusy=false;async function ensureAdminPass(){if(apassBusy||!isAdmin()||lsg('p1440apass'))return;apassBusy=true;const r=await rpc('live_admin_pass',{p_code:adminCode()});apassBusy=false;
+    if(r&&r.ok&&r.token){try{localStorage.setItem('p1440apass',r.token)}catch(e){}if(S.view==='team')softRender()}}
+  function verifyCard(id){return`<div class="card"><h2>🔐 Is this your team?</h2><div class="legend" style="margin:-4px 0 8px">Players and parents: verify with the mobile number on your registration to add your 🎥 live link, ✏️ jersey note and colors, and to get your team's score overlay for live video.</div><div class="btns"><button class="btn pri" data-act="vopen" data-id="${esc(id)}">Verify it's me</button></div></div>`}
+  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const id=S.team;if(!(C().teams||[]).some(t=>t.id===id))return h;
+    if(isAdmin()&&!lsg('p1440apass'))ensureAdminPass();
+    const i=h.indexOf('<div class="card ovcard">');
+    if(!ovOK(id)){const add=verifyCard(id);if(i>=0){const e=cardEnd(h,i);h=h.slice(0,i)+add+h.slice(e)}else h+=add}
+    else if(isAdmin()&&!livePass(id)&&i>=0){const e=cardEnd(h,i);h=h.slice(0,i)+'<div class="card"><div class="sm mut">Preparing your admin overlay link…</div></div>'+h.slice(e)}
+    else if(!isAdmin()&&i>=0){h=h.replace('<h2>🎬 Score on your live video</h2>','<h2>🎬 Score on your live video</h2><div class="sm" style="color:#0f7b52;font-weight:700;margin:-4px 0 6px">✓ Verified for this team</div>')}
+    return h}})(vTeam);
+  function vSheet(id){let d=document.getElementById('vsheet');if(!d){d=document.createElement('div');d.id='vsheet';document.body.appendChild(d)}
+    d.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Verify it's me</h3><div class="sm mut">${esc(tname(id))}</div><div class="sm" style="margin-top:8px">Enter the mobile number used on the registration: the player's or a parent's.</div>
+      <input type="tel" id="vphone" inputmode="tel" autocomplete="tel" placeholder="Mobile number" style="width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;margin-top:8px">
+      <div class="btns" style="margin-top:10px"><button class="btn pri" id="vgo">Verify</button><button class="btn" id="vx">Cancel</button></div><div id="verr" class="warnline" style="display:none;margin-top:8px"></div>
+      <div class="legend" style="margin-top:8px">Your number is only checked against the registration. It isn't shown to anyone.</div></div>`;
+    d.onclick=e=>{if(e.target===d)d.remove()};d.querySelector('#vx').onclick=()=>d.remove();setTimeout(()=>{const x=document.getElementById('vphone');if(x)x.focus()},50);
+    d.querySelector('#vgo').onclick=async()=>{const ph=(document.getElementById('vphone').value||'').replace(/\D/g,'');const er=d.querySelector('#verr');
+      if(ph.length<10){er.textContent='Enter the full mobile number.';er.style.display='block';return}
+      const r=await rpc('live_verify',{p_team:id,p_phone:ph});
+      if(r&&r.ok&&r.token){const P=livePasses();P[id]=r.token;try{localStorage.setItem('p1440pass',JSON.stringify(P))}catch(e){}d.remove();toast('✓ Verified. You can edit 🎥 ✏️ and use the score overlay.');render();return}
+      er.textContent={nomatch:'That number isn’t on this team’s registration. Try the other parent’s or the player’s mobile, or ask the tournament desk.',slow:'Too many tries from this phone. Wait 15 minutes and try again.',phone:'Enter the full mobile number.'}[r&&r.err]||'No connection — try again.';er.style.display='block'}}
 
   // ---------- jersey colors in the 🎥 ✏️ editor ----------
   const cpick=(k,w,val)=>`<div class="cpick" data-k="${k}" data-w="${w}"><button class="none${val?'':' on'}" data-act="tcol" data-k="${k}" data-w="${w}" data-c="" title="None">✕</button>${JCOLS.map(c=>`<button class="${val===c[0]?'on':''}" style="background:${c[1]}" data-act="tcol" data-k="${k}" data-w="${w}" data-c="${c[0]}" title="${c[0]}" aria-label="${c[0]}"></button>`).join('')}</div><input type="hidden" id="ti_c${w}_${k}" value="${esc(val||'')}">`;
@@ -310,6 +347,7 @@
     funfix:d=>{if(!canScore())return;const fk=d.id+'|'+d.t;clearTimeout(FIXT[fk]);if(FIXM[fk])delete FIXM[fk];else{FIXM[fk]=1;FIXT[fk]=setTimeout(()=>{delete FIXM[fk];render()},20000)}render()},
     bdgsel:d=>{BG.sel=BG.sel===d.k?null:d.k;render()},
     bdgall:()=>{BG.all=!BG.all;render()},
+    vopen:d=>{vSheet(d.id)},
     nomopen:d=>{if(!isAdmin())return;BG.f={team:d.id,match:d.m||null,player:'',why:''};nomSheet()},
     awpick:d=>{if(!isAdmin())return;const c=clone(C());const L=c.allTour||[];const has=L.some(x=>(x.id||x)===d.id);c.allTour=has?L.filter(x=>(x.id||x)!==d.id):[...L,{id:d.id}];saveCfg(c);toast(has?'Removed from All-Tournament Team':tname(d.id)+' added to the All-Tournament Team')},
     awhide:async d=>{const r=await rpc('badge_nom_hide',{p_code:adminCode(),p_id:+d.id,p_hidden:d.h==='1'});if(!(r&&r.ok)){toast('Couldn’t update');return}await Promise.all([loadAdm(),loadNoms()]);memo.bdg=null;render()}
