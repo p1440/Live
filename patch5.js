@@ -5,6 +5,7 @@
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
 //  Insights, Setup and p1440 APP tabs show only in ⭐ Super view. The switch is ⭐ Super · Admin · Scorer · Public (Admin = what a regular admin sees).
 //  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
+//  Super admin: ➕ Add player on the Team Page (replace a dropped player; saves roster + contacts).
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -74,6 +75,35 @@
   // ---------- p1440 logo in the header (Dec 19), "Live" stays to the right. Falls back to the word p1440 if the image can't load ----------
   {const lg=document.querySelector('header .logo');if(lg&&!lg.querySelector('img')){const st=document.createElement('style');st.textContent='header .logo{display:flex;align-items:center;gap:6px}header .logo img{height:30px;width:auto;display:block}';document.head.appendChild(st);
     lg.innerHTML='<img src="https://p1440.com/wp-content/uploads/2026/09/logo-menu-p1440-200.png" alt="p1440" onerror="this.outerHTML=\'p1440\'"><span>Live</span>'}}
+  // ---------- Super admin: add / replace a player on the Team Page (last-second drops) (Dec 19) ----------
+  const plNames=t=>String((t&&t.name)||'').split(' / ').map(x=>x.trim()).filter(Boolean);
+  const nk=x=>String(x||'').trim().toLowerCase();
+  function addPlCard(id){const t=(C().teams||[]).find(t=>t.id===id);if(!t)return'';const ns=plNames(t);
+    if(S.addpl!==id)return`<div class="card"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b>⭐ Roster change</b><div class="sm mut">Super admin only. Swap in a player if someone drops.</div></div><button class="btn pri" data-act="aplopen" data-id="${id}">➕ Add player</button></div>${(t.subs||[]).map(x=>`<div class="sm mut" style="margin-top:6px">${esc(x.in)} replaced ${esc(x.out||'—')} · ${new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>`).join('')}</div>`;
+    const inp=(k,ph,mode)=>`<input type="text" id="apl_${k}" placeholder="${ph}" autocomplete="off"${mode?` inputmode="${mode}"`:''} style="margin-bottom:6px">`;
+    return`<div class="card"><h2>➕ Add player</h2>
+      <label class="f">Replaces</label><select id="apl_rep" style="margin-bottom:8px">${ns.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('')}<option value="x">Nobody, add as an extra player</option></select>
+      <div class="sm b" style="margin:4px 0">Player</div>${inp('pf','Player first name')}${inp('pl','Player last name')}${inp('pp','Player phone','tel')}${inp('pe','Player email','email')}
+      <div class="sm b" style="margin:4px 0">Parent</div>${inp('af','Parent first name')}${inp('ap','Parent phone','tel')}${inp('ae','Parent email','email')}
+      <div class="btns"><button class="btn pri" data-act="aplsave" data-id="${id}">Save</button><button class="btn" data-act="aplclose">Cancel</button></div></div>`}
+  A.aplopen=d=>{if(!superView())return;S.addpl=d.id;if(S.contacts===undefined)loadContacts();render()};
+  A.aplclose=()=>{S.addpl=null;render()};
+  A.aplsave=async d=>{if(!superView())return;const v=k=>((document.getElementById('apl_'+k)||{}).value||'').trim();
+    const first=v('pf'),last=v('pl');if(!first||!last){toast('Enter the player’s first and last name');return}
+    const name=first+' '+last,rep=v('rep');
+    // always re-read contacts from the server right before saving, so a failed load can never wipe other teams
+    let fresh;try{fresh=await store.getContacts(adminCode())}catch(e){fresh=null}
+    if(!fresh||typeof fresh!=='object'||Array.isArray(fresh)){toast('Could not load contacts. Check your connection and try again.');return}
+    const c=clone(C()),t=(c.teams||[]).find(t=>t.id===d.id);if(!t)return;const ns=plNames(t);let out='';
+    if(rep!=='x'&&ns[+rep]!=null){out=ns[+rep];ns[+rep]=name}else ns.push(name);
+    t.name=ns.join(' / ');t.subs=(t.subs||[]).concat([{in:name,out,at:Date.now()}]);
+    const ct=clone(fresh);if(!ct.teams||typeof ct.teams!=='object'||Array.isArray(ct.teams))ct.teams={};const L=(ct.teams[d.id]||[]).slice();
+    const rec={name,first,last,phone:v('pp'),email:v('pe'),parentFirst:v('af'),parent:v('ap'),parentEmail:v('ae'),added:Date.now()};
+    const i=out?L.findIndex(p=>nk(p.name)===nk(out)):-1;if(i>=0)L[i]=rec;else L.push(rec);ct.teams[d.id]=L;
+    try{await store.saveContacts(adminCode(),ct);S.contacts=ct}catch(e){toast('Contacts not saved: '+((e&&e.message)||'try again'));return}
+    S.addpl=null;saveCfg(c);toast(out?`✓ ${name} replaced ${out}`:`✓ ${name} added`)};
+  window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);if(!superView()||!S.team)return h;const k='<div class="card"',i=h.indexOf(k),j=i<0?-1:h.indexOf(k,i+1);const x=addPlCard(S.team);return j<0?h+x:h.slice(0,j)+x+h.slice(j)}})(vTeam);
+
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
   const SUPV=['insights','setup'];
