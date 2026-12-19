@@ -107,7 +107,9 @@
 
   // ---------- Round 2+ pools keep each team's finish, e.g. "18U Pool 1 1st" (Dec 19) ----------
   window.poolCard=(function(o){return function(p){let h=o.apply(this,arguments);try{(p.slots||[]).forEach((sl,i)=>{if(!sl||!sl.p)return;const id=slotTeam(p,i);const q=pool(sl.p);if(!id||!q)return;
-      const re=new RegExp('(data-act="team" data-id="'+id+'">[^<]*</b><br>)');h=h.replace(re,'$1<span class="chip fin">'+esc(q.name+' '+ord(sl.place))+'</span> ')})}catch(e){}return h}})(poolCard);
+      // put the tag on the line under the name, wherever that line starts (admin rows have a 📞 button in between)
+      const k='data-act="team" data-id="'+id+'">',at=h.indexOf(k);if(at<0)return;const j=h.indexOf('<br>',at);if(j<0)return;
+      h=h.slice(0,j+4)+'<span class="chip fin">'+esc(q.name+' '+ord(sl.place))+'</span> '+h.slice(j+4)})}catch(e){}return h}})(poolCard);
   {const st=document.createElement('style');st.textContent='.chip.fin{background:#e6f4f4;color:#17707a;font-weight:700}';document.head.appendChild(st)}
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
