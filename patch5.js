@@ -7,7 +7,8 @@
 //  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
-//  The p1440 APP box (home) and the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
+//  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
+//  The the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
 (function(){if(window.OV||window.__p5)return;window.__p5=1;let tries=0;
@@ -49,7 +50,7 @@
   document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('header .logo');if(!l)return;const t=Date.now();lt=lt.filter(x=>t-x<3000);lt.push(t);if(lt.length>=5){lt=[];openAdm()}});
   if(/[?&]admin\b/.test(location.search)&&!realAdmin())setTimeout(openAdm,300);
   // The p1440 APP box on the home page is for signed-in parents/players and staff, not the public (Dec 19)
-  window.vHome=(function(o){return function(){let h=o.apply(this,arguments);if(role()==='public'&&S.view!=='comm')h=h.replace(/<button class="cmhome"[\s\S]*?<\/button>/,'');return h}})(vHome);
+  window.vHome=(function(o){return function(){let h=o.apply(this,arguments);h=h.replace(/<button class="cmhome"[\s\S]*?<\/button>/,'');return h}})(vHome);
   // The "🔐 Is this your team?" box on team pages is for signed-in players/parents only, not the public (Dec 19)
   window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const myT=(me()||{}).team;if(role()==='public'||(role()==='scorer'&&myT&&myT!==S.team))h=h.replace(/<div class="card"><h2>🔐 Is this your team\?<\/h2>[\s\S]*?data-act="vopen"[^>]*>[^<]*<\/button><\/div><\/div>/,'');return h}})(vTeam);
   // ---------- Site Map (Dec 19): for everyone. Vector SVG below ----------
@@ -66,6 +67,10 @@
     const card=`<button class="cmhome" data-act="go" data-v="map"><span class="i">🗺️</span><span class="sp"><div class="t">Site Map</div><div class="s">Courts, tents, restrooms, food trucks &amp; parking</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const m=h.match(/<button class="cmhome"[\s\S]*?<\/button>/);if(m){const j=h.indexOf(m[0])+m[0].length;return h.slice(0,j)+card+h.slice(j)}
     const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
+  // ---------- p1440 APP paused (Dec 19): no home box, no tab, no memo banner. Data stays saved; delete this block to bring it back ----------
+  {const i=VIEWS.findIndex(v=>v[0]==='comm');if(i>=0)VIEWS.splice(i,1)}
+  window.render=(function(o){return function(){if(S.view==='comm')S.view='home';const r=o.apply(this,arguments);const bn=document.getElementById('cmban');if(bn)bn.remove();document.body.classList.remove('appmode');return r}})(render);
+  if(A.cmopen)A.cmopen=()=>A.go({v:'home'});
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
   const SUPV=['insights','setup'];
