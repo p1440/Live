@@ -3,7 +3,7 @@
 //  Regular admins never see a super admin option. Super admin gets Admin · Scorer · Public centered at the top,
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
-//  Insights and Setup tabs show only for the super admin.
+//  Insights, Setup and p1440 APP tabs show only in ⭐ Super view. The switch is ⭐ Super · Admin · Scorer · Public (Admin = what a regular admin sees).
 //  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  The p1440 APP box (home) and the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
@@ -32,12 +32,13 @@
   window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);const hd=document.querySelector('header');if(!hd)return r;let v=document.getElementById('vsw');
     if(!isSuper()){if(v)v.remove();return r}
     if(!v){v=document.createElement('div');v.id='vsw';hd.insertBefore(v,hd.firstChild)}
-    const va=viewAs();const html=`<span class="vl">View as</span><div class="vseg">${[['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${va===k?'on':''}" data-act="viewas" data-v="${k}">${l}</button>`).join('')}</div>`;
+    const va=viewAs()==='admin'?sv():viewAs();const html=`<span class="vl">View as</span><div class="vseg">${[['super','⭐ Super'],['admin','Admin'],['scorer','Scorer'],['public','Public']].map(([k,l])=>`<button class="${va===k?'on':''}" data-act="sview" data-v="${k}">${l}</button>`).join('')}</div>`;
     if(v.dataset.h!==html){v.innerHTML=html;v.dataset.h=html}
     // top right shows exactly what that person would see
     const mb=document.getElementById('mebtn'),ab=document.getElementById('admbtn');
-    if(mb){if(va==='admin')mb.style.display='none';else{mb.style.display='';const mm=va==='scorer'?me():null;mb.className='admbtn'+(mm?' me':'');mb.textContent=mm?'👤 '+(mm.first||'Me'):'Sign in'}}
-    if(ab&&va!=='admin'){ab.className='admbtn';ab.textContent='🔒 Admin'}
+    const vr=viewAs();
+    if(mb){if(vr==='admin')mb.style.display='none';else{mb.style.display='';const mm=vr==='scorer'?me():null;mb.className='admbtn'+(mm?' me':'');mb.textContent=mm?'👤 '+(mm.first||'Me'):'Sign in'}}
+    if(ab&&vr!=='admin'){ab.className='admbtn';ab.textContent='🔒 Admin'}
     return r}})(renderNav);
   // Parents and players only see "Sign in" at the top right. The 🔒 Admin pill shows only on unlocked admin phones (in Admin view).
   // To unlock a phone: tap the p1440 logo 5 times quickly, or open the site with ?admin at the end.
@@ -51,9 +52,16 @@
   // The "🔐 Is this your team?" box on team pages is for signed-in players/parents only, not the public (Dec 19)
   window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const myT=(me()||{}).team;if(role()==='public'||(role()==='scorer'&&myT&&myT!==S.team))h=h.replace(/<div class="card"><h2>🔐 Is this your team\?<\/h2>[\s\S]*?data-act="vopen"[^>]*>[^<]*<\/button><\/div><\/div>/,'');return h}})(vTeam);
   // Insights and Setup tabs are for the super admin only (Dec 19)
+  // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
   const SUPV=['insights','setup'];
-  window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!isSuper())S.view='home';return o.apply(this,arguments)}})(render);
-  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);if(!isSuper())SUPV.forEach(v=>{const b=document.querySelector('#nav button[data-v="'+v+'"]');if(b)b.remove()});return r}})(renderNav);
+  const sv=()=>lsg('p1440sview')==='admin'?'admin':'super';
+  const superView=()=>isSuper()&&viewAs()==='admin'&&sv()==='super';window.superView=superView;
+  A.sview=d=>{const v=d.v;try{if(v==='super'||v==='admin'){localStorage.setItem('p1440sview',v);localStorage.setItem('p1440view','admin');S.viewAs='admin'}else{localStorage.setItem('p1440view',v);S.viewAs=v}}catch(e){}
+    if(SUPV.includes(S.view)&&v!=='super')S.view='home';S.contacts=undefined;bump();renderNav();render();
+    toast(v==='super'?'⭐ Super admin view':v==='admin'?'Viewing as an admin':v==='scorer'?'Viewing as a scorer':'Viewing as the public')};
+  window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!superView())S.view='home';return o.apply(this,arguments)}})(render);
+  // regular admins: no p1440 APP, Insights or Setup tabs
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);if(!superView())SUPV.concat(['comm']).forEach(v=>{const b=document.querySelector('#nav button[data-v="'+v+'"]');if(b)b.remove()});return r}})(renderNav);
   window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);const md=S.modal;if(!md||md.t!=='admin'||!realAdmin())return r;const el=document.getElementById('modal');const sh=el&&el.querySelector('.sheet');if(!sh)return r;
     const sup=isSuper();{const seg=sh.querySelector('.seg3');if(seg){const lab=seg.previousElementSibling,leg=seg.nextElementSibling;if(lab&&/View the app as/.test(lab.textContent))lab.remove();if(leg&&leg.classList.contains('legend'))leg.remove();seg.remove()}}
     if(!sup){const p0=sh.querySelector('p');if(p0)p0.textContent='This phone can edit courts, times, work teams and scores.'}
@@ -70,7 +78,7 @@
     let ok=false;try{const r=await SBc.rpc('set_super_code',{p_code:adminCode(),p_new:v});ok=!r.error&&r.data===true}catch(e){}
     if(!ok){toast('Not saved. Use 8+ digits, different from the admin code');return}
     S.adminCode=v;try{localStorage.setItem('p1440code',v)}catch(e){}render();toast('⭐ Super admin code saved')};
-  window.vSetup=(function(o){return function(){let h=o.apply(this,arguments);if(!isSuper())return h;
+  window.vSetup=(function(o){return function(){let h=o.apply(this,arguments);if(!superView())return h;
     const card=`<div class="card"><h2>⭐ Super admin code</h2><div class="sm mut" style="margin-bottom:6px">Only you. Unlocks Admin plus Insights, Setup and the Admin · Scorer · Public switch. Must be different from the admin code your staff use.</div><div class="row"><input type="text" id="newsuper" inputmode="numeric" placeholder="New super admin code (8+ digits)" autocomplete="off"><button class="btn pri" data-act="setsuper">Save</button></div></div>`;
     return card+h}})(vSetup);
   checkSuper();
