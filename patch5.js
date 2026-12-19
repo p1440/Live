@@ -10,6 +10,7 @@
 //  All-pools view: extra ad between pools 9 & 10 when a round has 10+ pools (18U/16U Round 2).
 //  Courts tab: ✕ closes a flag on this phone (comes back after 2 hours if the problem is still there); "Show N closed" brings them back.
 //  Admin ✏️ Edit on pool-page match rows + Quick edit on the match screen: type set scores or ⇄ flip, works on locked pools.
+//  Scorer screen: 🎥/✏️ info moves below the score so both teams' scores sit on the same row.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -167,6 +168,15 @@
   // and next to "Reopen to correct" on the match screen
   window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!isAdmin())return h;const k='data-act="reopen" data-id="';const i=h.indexOf(k);if(i<0)return h;const id=h.slice(i+k.length,h.indexOf('"',i+k.length));const e=h.indexOf('</button>',i)+9;
     return h.slice(0,e)+`<button class="btn pri" data-act="qeopen" data-id="${esc(id)}">✏️ Quick edit</button>`+h.slice(e)}})(vScore);
+
+  // ---------- Scorer screen: 🎥 links, ✏️ notes and the 🎥 ✏️ button go to the BOTTOM of each team panel so scores and buttons line up (Dec 19) ----------
+  {const st=document.createElement('style');st.textContent='.tinfo2{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);text-align:center}.tinfo2 .tbadge{display:inline-block;margin:2px}';document.head.appendChild(st)}
+  window.vScore=(function(o){return function(){const h=o.apply(this,arguments);if(h.indexOf('class="tp ')<0)return h;try{const w=document.createElement('div');w.innerHTML=h;
+      w.querySelectorAll('.sb .tp').forEach(tp=>{const pm=tp.querySelector('.pm');if(!pm)return;const box=document.createElement('div');box.className='tinfo2';
+        tp.querySelectorAll('.nm .tbadge').forEach(a=>box.appendChild(a));const lk=tp.querySelector(':scope > .look');if(lk)box.appendChild(lk);
+        const eb=tp.querySelector('button[data-act="tinfo"]');if(eb){const wrap=eb.parentElement&&eb.parentElement.parentElement===tp?eb.parentElement:eb;box.appendChild(wrap)}
+        if(box.childNodes.length)tp.appendChild(box)});
+      return w.innerHTML}catch(e){return h}}})(vScore);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
