@@ -8,6 +8,7 @@
 //  Super admin: ➕ Add player on the Team Page (replace a dropped player; saves roster + contacts).
 //  Round 2+ pool standings show where each team finished, e.g. "18U Pool 1 1st".
 //  All-pools view: extra ad between pools 9 & 10 when a round has 10+ pools (18U/16U Round 2).
+//  Courts tab: ✕ closes a flag on this phone (comes back after 2 hours if the problem is still there); "Show N closed" brings them back.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -118,6 +119,26 @@
       const k='<div class="pov">';let at=-1;for(let n=0;n<10;n++){at=h.indexOf(k,at+1);if(at<0)return h}
       const f=adCard('ad1'),sl=adCard('ad2');if(f&&sl){const e=h.lastIndexOf(f);if(e>at)h=h.slice(0,e)+sl+h.slice(e+f.length)}// keep the ads alternating: Slunks, Franklin, Slunks
       return h.slice(0,at)+f+h.slice(at)}catch(e){return h}}})(vDiv);
+
+  // ---------- Courts tab: ✕ on each flag to close it out once it's settled (Dec 19) ----------
+  // Closed flags are remembered on this phone for 2 hours; if the same problem is still there after that, it comes back.
+  const FXK='p1440flagx',FXT=2*3600e3;
+  const fxGet=()=>{let o={};try{o=JSON.parse(localStorage.getItem(FXK)||'{}')||{}}catch(e){}const t=Date.now();Object.keys(o).forEach(k=>{if(t-o[k]>FXT)delete o[k]});return o};
+  const fxSet=o=>{try{localStorage.setItem(FXK,JSON.stringify(o))}catch(e){}};
+  const fkey=f=>{const t=String(f.txt||'');const bs=(t.match(/<b>[\s\S]*?<\/b>/g)||[]).join('|').replace(/<[^>]+>/g,'');
+    const kind=t.replace(/<[^>]+>/g,' ').replace(/[\d:]+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,4).join(' ');return f.c+'|'+f.lvl+'|'+kind+'|'+bs};
+  {const st=document.createElement('style');st.textContent='.flag .fx{margin-left:auto;flex:none;border:0;background:rgba(0,0,0,.07);border-radius:99px;width:28px;height:28px;font-size:14px;line-height:28px;padding:0;color:inherit}.flaghd{display:flex;align-items:center;gap:8px}.flaghd h2{margin:0}.flaghd .sp{flex:1}';document.head.appendChild(st)}
+  window.vCourts=function(){const F=visFlags();const dx=fxGet();const shown=F.filter(f=>!dx[fkey(f)]);const closed=F.length-shown.length;const f0=cfGet();
+    const lab=f0.mode==='all'?'':' · '+(f0.mode==='div'?esc(f0.div):'Ct '+(f0.courts||[]).join(', '));
+    let h=cfBar()+`<div class="card"><div class="flaghd"><h2>Flags${lab}</h2><span class="sp"></span>${shown.length>1?`<button class="btn" data-act="flagxall">✕ Close all</button>`:''}${closed?`<button class="btn" data-act="flagall">Show ${closed} closed</button>`:''}</div>`+
+      (shown.length?shown.map(f=>`<div class="flag f-${f.lvl}"><span class="dot"></span><div>${f.txt}</div><button class="fx" data-act="flagx" data-k="${esc(encodeURIComponent(fkey(f)))}" aria-label="Close flag">✕</button></div>`).join('')
+        :F.length?'<div class="okline">All flags closed.</div>':'<div class="okline">All clear: no waiting courts, work conflicts or long timeouts.</div>')+`</div>`;
+    return h+ctNote()+vGrid()};
+  A.flagx=d=>{const o=fxGet();o[decodeURIComponent(d.k)]=Date.now();fxSet(o);renderNav();render()};
+  A.flagall=()=>{fxSet({});renderNav();render()};
+  A.flagxall=()=>{const o=fxGet();visFlags().forEach(f=>{o[fkey(f)]=Date.now()});fxSet(o);renderNav();render()};
+  // Courts tab red count = flags still open on this phone
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);try{const cb=document.querySelector('#nav button[data-v="courts"] .cnt');if(cb){const dx=fxGet();const n=visFlags().filter(f=>!dx[fkey(f)]).length;if(n)cb.textContent=n;else cb.remove()}}catch(e){}return r}})(renderNav);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
