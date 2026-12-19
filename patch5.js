@@ -2,6 +2,7 @@
 //  Turned on per phone from the Admin sheet (⭐ Super admin on this phone). Shows Admin · Scorer · Public centered at the top,
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
+//  Insights and Setup tabs show only for the super admin.
 // Loaded by patch2.js; waits for patch4.js.
 (function(){if(window.OV||window.__p5)return;window.__p5=1;let tries=0;
  function go(){if(!(typeof window.livePasses==='function'&&typeof A!=='undefined'&&A.fun&&typeof renderModal0==='function')){if(++tries<300)setTimeout(go,100);return}
@@ -25,6 +26,10 @@
     if(mb){if(va==='admin')mb.style.display='none';else{mb.style.display='';const mm=va==='scorer'?me():null;mb.className='admbtn'+(mm?' me':'');mb.textContent=mm?'👤 '+(mm.first||'Me'):'Sign in'}}
     if(ab&&va!=='admin'){ab.className='admbtn';ab.textContent='🔒 Admin'}
     return r}})(renderNav);
+  // Insights and Setup tabs are for the super admin only (Dec 19)
+  const SUPV=['insights','setup'];
+  window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!isSuper())S.view='home';return o.apply(this,arguments)}})(render);
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);if(!isSuper())SUPV.forEach(v=>{const b=document.querySelector('#nav button[data-v="'+v+'"]');if(b)b.remove()});return r}})(renderNav);
   window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);const md=S.modal;if(!md||md.t!=='admin'||!realAdmin())return r;const el=document.getElementById('modal');const sh=el&&el.querySelector('.sheet');if(!sh)return r;
     const sup=isSuper();{const seg=sh.querySelector('.seg3');if(seg){const lab=seg.previousElementSibling,leg=seg.nextElementSibling;if(lab&&/View the app as/.test(lab.textContent))lab.remove();if(leg&&leg.classList.contains('legend'))leg.remove();seg.remove()}}
     const btns=sh.querySelector('.btns');const t=document.createElement('div');t.className='suptog';
