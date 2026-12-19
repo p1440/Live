@@ -71,6 +71,9 @@
   {const i=VIEWS.findIndex(v=>v[0]==='comm');if(i>=0)VIEWS.splice(i,1)}
   window.render=(function(o){return function(){if(S.view==='comm')S.view='home';const r=o.apply(this,arguments);const bn=document.getElementById('cmban');if(bn)bn.remove();document.body.classList.remove('appmode');return r}})(render);
   if(A.cmopen)A.cmopen=()=>A.go({v:'home'});
+  // ---------- p1440 logo in the header (Dec 19), "Live" stays to the right. Falls back to the word p1440 if the image can't load ----------
+  {const lg=document.querySelector('header .logo');if(lg&&!lg.querySelector('img')){const st=document.createElement('style');st.textContent='header .logo{display:flex;align-items:center;gap:6px}header .logo img{height:30px;width:auto;display:block}';document.head.appendChild(st);
+    lg.innerHTML='<img src="https://p1440.com/wp-content/uploads/2026/09/logo-menu-p1440-200.png" alt="p1440" onerror="this.outerHTML=\'p1440\'"><span>Live</span>'}}
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
   const SUPV=['insights','setup'];
