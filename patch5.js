@@ -4,6 +4,7 @@
 //  Top right shows exactly what that person sees: Scorer = 👤 Name (or Sign in) + 🔒 Admin; Public = Sign in + 🔒 Admin. The switch is no longer in the Admin sheet.
 //  In Scorer/Public view the phone's admin pass no longer unlocks every team's 🎥 ✏️ or overlay, so the view matches a real scorer.
 //  Insights and Setup tabs show only for the super admin.
+//  Signed-in parents/players see the verify box only on the team they picked as their athlete's team (or on every team if they haven't picked one).
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  The p1440 APP box (home) and the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
@@ -48,7 +49,7 @@
   // The p1440 APP box on the home page is for signed-in parents/players and staff, not the public (Dec 19)
   window.vHome=(function(o){return function(){let h=o.apply(this,arguments);if(role()==='public'&&S.view!=='comm')h=h.replace(/<button class="cmhome"[\s\S]*?<\/button>/,'');return h}})(vHome);
   // The "🔐 Is this your team?" box on team pages is for signed-in players/parents only, not the public (Dec 19)
-  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);if(role()==='public')h=h.replace(/<div class="card"><h2>🔐 Is this your team\?<\/h2>[\s\S]*?data-act="vopen"[^>]*>[^<]*<\/button><\/div><\/div>/,'');return h}})(vTeam);
+  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);const myT=(me()||{}).team;if(role()==='public'||(role()==='scorer'&&myT&&myT!==S.team))h=h.replace(/<div class="card"><h2>🔐 Is this your team\?<\/h2>[\s\S]*?data-act="vopen"[^>]*>[^<]*<\/button><\/div><\/div>/,'');return h}})(vTeam);
   // Insights and Setup tabs are for the super admin only (Dec 19)
   const SUPV=['insights','setup'];
   window.render=(function(o){return function(){if(SUPV.includes(S.view)&&!isSuper())S.view='home';return o.apply(this,arguments)}})(render);
