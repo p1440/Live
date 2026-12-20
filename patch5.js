@@ -14,6 +14,7 @@
 //  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
 //  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
 //  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
+//  Sign In page: links the p1440 Privacy Policy; 14U players can't sign in as Player (a parent signs in).
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -206,6 +207,16 @@
       w.querySelectorAll('.sched-row[data-id]').forEach(r=>{const b=r.querySelector('.sp > .b');if(!b||!b.querySelector('.pill.p-ready')||!/^\s*Work\b/.test(b.textContent))return;
         const mi=findMatch(r.dataset.id);if(!mi||mi.st!=='final')return;b.innerHTML='<span class="pill p-ready">Work</span> <span class="sm mut">Done</span>';ch=true});
       return ch?w.innerHTML:h}catch(e){return h}}})(vTeam);
+
+  // ---------- Sign In page: privacy policy link + 14U players must have a parent sign in (Dec 20) ----------
+  const PRIV='https://p1440.com/privacy-policy/';
+  const teamDiv=id=>((C().teams||[]).find(t=>t.id===id)||{}).div||'';
+  window.vGate=(function(o){return function(){let h=o.apply(this,arguments);
+    h=h.replace(/Players under 13: please have a parent fill this in\.[^<]*/,'<b>14U players: please have a parent sign in.</b> We use your name, phone and email to know who’s scoring and to reach you about this event. By signing in you agree to the <a href="'+PRIV+'" target="_blank" rel="noopener" data-trk="Privacy policy">p1440 Privacy Policy</a>.');
+    return h}})(vGate);
+  if(A.join)A.join=(function(o){return function(){const r=((document.getElementById('g_role')||{}).value||''),t=((document.getElementById('g_team')||{}).value||'');
+    if(r==='Player'&&teamDiv(t)==='14U'){toast('14U players: please have a parent sign in for you');const el=document.getElementById('g_role');if(el)el.focus();return}
+    return o.apply(this,arguments)}})(A.join);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
