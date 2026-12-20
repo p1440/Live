@@ -20,6 +20,11 @@
 //  The the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
+// ---------- TEMPORARY (Dec 19): score overlay open to anyone with the link. Set OV_OPEN=false to go back to verified-only ----------
+(function(){const OV_OPEN=true;if(!window.OV||!OV_OPEN)return;
+  try{Object.defineProperty(window,'__ovLocked',{configurable:true,get(){return false},set(v){}})}catch(e){}
+  const go=()=>{try{const el=document.getElementById('ovl');if(el){el.dataset.h='';if(el.querySelector('.ovmsg'))el.innerHTML=''}if(typeof drawOv==='function')drawOv()}catch(e){}};
+  go();setTimeout(go,800);setTimeout(go,2500);setTimeout(go,6000)})();
 (function(){if(window.OV||window.__p5)return;window.__p5=1;let tries=0;
  function go(){if(!(typeof window.livePasses==='function'&&typeof A!=='undefined'&&A.fun&&typeof renderModal0==='function')){if(++tries<300)setTimeout(go,100);return}
   const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
