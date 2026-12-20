@@ -13,6 +13,7 @@
 //  Scorer screen: 🎥/✏️ info moves below the score so both teams' scores sit on the same row.
 //  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
 //  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
+//  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
@@ -194,6 +195,12 @@
       if(sl.rank){const r=rankTable(sl);const row=r&&r.rows&&r.rows[sl.i];return row&&row.pool?ord(sl.place||2)+'P'+pnum(row.pool):''}}catch(e){}return''}
   window.bracketView=(function(o){return function(p){let h=o.apply(this,arguments);if(!isAdmin()||!p||p.format!=='bracket')return h;
     return h.replace(/(<span class="sd">(\d+)<\/span><span class="nm">[^<]*<\/span>)/g,(all,x,n)=>{const c=seedCode(p,+n-1);return c?x+`<span class="org">${esc(c)}</span>`:all})}})(bracketView);
+
+  // ---------- Team Page schedule: once a WORK match is over, show just "Work" (court + time stay on the left), no team names (Dec 19) ----------
+  window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);if(h.indexOf('sched-row')<0)return h;try{const w=document.createElement('div');w.innerHTML=h;let ch=false;
+      w.querySelectorAll('.sched-row[data-id]').forEach(r=>{const b=r.querySelector('.sp > .b');if(!b||!b.querySelector('.pill.p-ready')||!/^\s*Work\b/.test(b.textContent))return;
+        const mi=findMatch(r.dataset.id);if(!mi||mi.st!=='final')return;b.innerHTML='<span class="pill p-ready">Work</span> <span class="sm mut">Done</span>';ch=true});
+      return ch?w.innerHTML:h}catch(e){return h}}})(vTeam);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
