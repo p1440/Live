@@ -16,6 +16,7 @@
 //  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
 //  Silver playoffs show Silver places with the overall finish in light type, e.g. Silver Champion (19th overall), Loser finishes T-5th (T-23rd overall).
 //  Signed-in search: finished teams open their Team Page (with every score); the team name on a live/next row opens the Team Page.
+//  18U/16U Round 2: pool buttons in two rows (Pools 1–6, 7–12) so the page fits a phone.
 //  Sign In page: links the p1440 Privacy Policy; 14U players can't sign in as Player (a parent signs in).
 //  Tiebreaks (Dec 21): same record → head-to-head, then set ratio, then POINT DIFFERENTIAL (was point ratio). 2nd-place card shows sets W-L + pt diff.
 //  Site Map (everyone): Home card only (tab removed Dec 21); vector SVG built in.
@@ -302,6 +303,14 @@
       // team that is still playing: tapping the row opens its match; tapping the name opens the Team Page
       h=h.replace(/(<div class="sres" data-act="open" data-id="[^"]+"><div class="ctn">Court [^<]*<\/div><div class="sm b">)([^<]*?)( · (?:Playing|Working)<\/div>)/g,(a,pre,nm,post)=>{const t=(C().teams||[]).find(t=>esc(tname(t.id))===nm);if(!t)return a;
         return pre+`<span class="tlink" data-act="team" data-id="${t.id}">${nm} ›</span>`+post})}catch(e){}return h}})(courtFindHTML);
+
+  // ---------- 18U/16U Round 2: pool buttons in two rows, Pools 1–6 then 7–12, so the page fits a phone without side-scrolling (Dec 21) ----------
+  {const st=document.createElement('style');st.textContent='.setsel.pgrid{display:grid;grid-template-columns:minmax(58px,auto) repeat(6,minmax(0,1fr));gap:5px;overflow:visible;flex-wrap:nowrap}.setsel.pgrid button{min-width:0;padding:6px 2px;line-height:1.15}.setsel.pgrid button:first-child{grid-row:span 2}.setsel.pgrid button .pn{display:block;font-size:16px;font-weight:800}.setsel.pgrid button .pl{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;opacity:.75}';document.head.appendChild(st)}
+  window.vDiv=(function(o){return function(){const h=o.apply(this,arguments);try{
+      return h.replace(/<div class="setsel"([^>]*)>((?:<button class="[^"]*" data-act="pool" data-id="[^"]*">[^<]*<\/button>)+)<\/div>/,(all,attr,btns)=>{
+        const B=btns.match(/<button[^>]*>[^<]*<\/button>/g)||[];if(B.length!==13)return all;
+        const nb=B.map((b,i)=>i===0?b:b.replace(/>Pool (\d+)</,'><span class="pl">Pool</span><span class="pn">$1</span><'));
+        return`<div class="setsel pgrid"${attr}>${nb.join('')}</div>`})}catch(e){return h}}})(vDiv);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
