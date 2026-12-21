@@ -14,6 +14,7 @@
 //  Playoff labels read "Round of 16 (5)", "Quarterfinal (2)", "Play-in (1)", "Consolation (3)".
 //  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
 //  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
+//  Silver playoffs show Silver places with the overall finish in light type, e.g. Silver Champion (19th overall), Loser finishes T-5th (T-23rd overall).
 //  Sign In page: links the p1440 Privacy Policy; 14U players can't sign in as Player (a parent signs in).
 //  Tiebreaks (Dec 21): same record → head-to-head, then set ratio, then POINT DIFFERENTIAL (was point ratio). 2nd-place card shows sets W-L + pt diff.
 //  Site Map (everyone): Home card only (tab removed Dec 21); vector SVG built in.
@@ -271,6 +272,26 @@
      else if(f==='rr'||f==='rr4'||f==='rr5')t=`Most wins finishes highest. Teams with the same record: head-to-head first (the winner of their match). If the tied teams didn’t all play each other, or 3 or more are tied: ${R}.`;
      if(!t)return'';const open=S.tn===p.id;return`<div class="sm" style="margin:8px 2px 4px"><span class="tlink" data-act="tntog" data-id="${p.id}">${open?'▾':'›'} How ties are broken</span>${open?`<div class="mut" style="margin-top:4px">${t}</div>`:''}</div>`};
    bump()}
+
+  // ---------- Silver finishes (Dec 21): Silver places (1st, 2nd, T-3rd, T-5th, cons T-9th / T-14th) + overall finish in light type, e.g. "1st (19th overall)" ----------
+  // Overall = Silver place + size of the Gold bracket in the same division (18 → Silver 1st = 19th overall).
+  {const st=document.createElement('style');st.textContent='.ovl{font-weight:400;color:var(--mut);font-size:.92em;white-space:nowrap}.bchamp .ovl,.champ .ovl{color:#8a6d2b}';document.head.appendChild(st)}
+  const isSilv=q=>!!q&&/silver/i.test(q.name||'');
+  function silverOff(q){if(!q)return 0;const b=q.format==='cons'?pool(q.of):q;if(!b||!isSilv(b))return 0;const g=P().find(x=>x.format==='bracket'&&x.div===b.div&&/gold/i.test(x.name||'')&&poolDay(x)===poolDay(b));return g?psize(g):0}
+  const ordN=n=>{const v=n%100,s=['th','st','nd','rd'];return n+(s[(v-20)%10]||s[v]||s[0])};
+  const ovSpan=(n,tie)=>` <span class="ovl">(${tie?'T-':''}${ordN(n)} overall)</span>`;
+  function addOv(h,off){if(!off)return h;
+    h=h.replace(/((?:Loser finishes|Winners finish|Winner|Loser|losers|finish) )(T-)?(\d+)(st|nd|rd|th)\b(?! <span class="ovl">)/g,(a,pre,t,n,sf)=>pre+(t||'')+n+sf+ovSpan(+n+off,+n>2));
+    h=h.replace(/🏆 Champion(<br>|: )/g,(a,sep)=>'🏆 Silver Champion'+ovSpan(1+off,false)+sep);
+    h=h.replace(/(<b>Win<\/b> → 🏆 )Champion/g,'$1Silver Champion'+ovSpan(1+off,false));
+    return h}
+  window.bracketDefs=(function(o){return function(p){const D=o.apply(this,arguments);if(silverOff(p))D.forEach(d=>{if(!d.lose){const L={2:'2nd',4:'3rd',8:'5th'}[d.sz];if(L)d.lose=L}});return D}})(bracketDefs);
+  window.bracketView=(function(o){return function(p){return addOv(o.apply(this,arguments),silverOff(p))}})(bracketView);
+  window.listView=(function(o){return function(p){return addOv(o.apply(this,arguments),silverOff(p))}})(listView);
+  window.poolCard=(function(o){return function(p){const h=o.apply(this,arguments);return p&&p.format==='bracket'?addOv(h,silverOff(p)):h}})(poolCard);
+  window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);try{const id=S.team;if(!id)return h;
+      const sp=P().find(q=>q.format==='bracket'&&silverOff(q)&&(q.slots||[]).some((s,i)=>slotTeam(q,i)===id));return sp?addOv(h,silverOff(sp)):h}catch(e){return h}}})(vTeam);
+  bump();
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
