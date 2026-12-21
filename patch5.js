@@ -15,6 +15,7 @@
 //  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
 //  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
 //  Silver playoffs show Silver places with the overall finish in light type, e.g. Silver Champion (19th overall), Loser finishes T-5th (T-23rd overall).
+//  Signed-in search: finished teams open their Team Page (with every score); the team name on a live/next row opens the Team Page.
 //  Sign In page: links the p1440 Privacy Policy; 14U players can't sign in as Player (a parent signs in).
 //  Tiebreaks (Dec 21): same record → head-to-head, then set ratio, then POINT DIFFERENTIAL (was point ratio). 2nd-place card shows sets W-L + pt diff.
 //  Site Map (everyone): Home card only (tab removed Dec 21); vector SVG built in.
@@ -292,6 +293,15 @@
   window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);try{const id=S.team;if(!id)return h;
       const sp=P().find(q=>q.format==='bracket'&&silverOff(q)&&(q.slots||[]).some((s,i)=>slotTeam(q,i)===id));return sp?addOv(h,silverOff(sp)):h}catch(e){return h}}})(vTeam);
   bump();
+
+  // ---------- Find an athlete (signed-in search): finished teams open their Team Page; team name links to the Team Page (Dec 21) ----------
+  window.courtFindHTML=(function(o){return function(q){let h=o.apply(this,arguments);try{
+      // team that has no more matches: tap → Team Page with every score
+      h=h.replace(/<div class="sres"><b>([^<]*)<\/b><div class="sm mut">No more matches\.<\/div><\/div>/g,(a,nm)=>{const t=(C().teams||[]).find(t=>esc(t.name)===nm||esc(tname(t.id))===nm);if(!t)return a;
+        return`<div class="sres" data-act="team" data-id="${t.id}"><b>${nm}</b><div class="sm mut">All matches done · tap to see scores ›</div></div>`});
+      // team that is still playing: tapping the row opens its match; tapping the name opens the Team Page
+      h=h.replace(/(<div class="sres" data-act="open" data-id="[^"]+"><div class="ctn">Court [^<]*<\/div><div class="sm b">)([^<]*?)( · (?:Playing|Working)<\/div>)/g,(a,pre,nm,post)=>{const t=(C().teams||[]).find(t=>esc(tname(t.id))===nm);if(!t)return a;
+        return pre+`<span class="tlink" data-act="team" data-id="${t.id}">${nm} ›</span>`+post})}catch(e){}return h}})(courtFindHTML);
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
