@@ -209,11 +209,12 @@
         const mi=findMatch(r.dataset.id);if(!mi||mi.st!=='final')return;b.innerHTML='<span class="pill p-ready">Work</span> <span class="sm mut">Done</span>';ch=true});
       return ch?w.innerHTML:h}catch(e){return h}}})(vTeam);
 
-  // ---------- Sign In page: privacy policy link + 14U players must have a parent sign in (Dec 20) ----------
+  // ---------- Sign In page (Dec 21: players may use a parent's phone & email): privacy policy link + 14U players must have a parent sign in (Dec 20) ----------
   const PRIV='https://p1440.com/privacy-policy/';
   const teamDiv=id=>((C().teams||[]).find(t=>t.id===id)||{}).div||'';
   window.vGate=(function(o){return function(){let h=o.apply(this,arguments);
     h=h.replace(/Players under 13: please have a parent fill this in\.[^<]*/,'<b>14U players: please have a parent sign in.</b> We use your name, phone and email to know who’s scoring and to reach you about this event. By signing in you agree to the <a href="'+PRIV+'" target="_blank" rel="noopener" data-trk="Privacy policy">p1440 Privacy Policy</a>.');
+    h=h.replace(/(<label class="f">Mobile phone<\/label>)/,'<label class="f">Mobile phone <span class="mut" style="font-weight:500">(players can use a parent’s phone &amp; email)</span></label>');
     return h}})(vGate);
   if(A.join)A.join=(function(o){return function(){const r=((document.getElementById('g_role')||{}).value||''),t=((document.getElementById('g_team')||{}).value||'');
     if(r==='Player'&&teamDiv(t)==='14U'){toast('14U players: please have a parent sign in for you');const el=document.getElementById('g_role');if(el)el.focus();return}
