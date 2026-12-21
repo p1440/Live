@@ -15,14 +15,15 @@
 //  Admin view: playoff bracket rows show a short origin code next to each seed, e.g. 1stP1 = 1st in Round 2 Pool 1.
 //  Team Page: finished work duties show just "Work · Done" (no team names) so it doesn't look like they played them.
 //  Sign In page: links the p1440 Privacy Policy; 14U players can't sign in as Player (a parent signs in).
+//  Tiebreaks (Dec 21): same record → head-to-head, then set ratio, then POINT DIFFERENTIAL (was point ratio). 2nd-place card shows sets W-L + pt diff.
 //  Site Map (everyone): Home card + Site Map tab for admins; vector SVG built in.
 //  Super admin in Scorer view acts as a verified parent/player of the team picked under 👤 → Your athlete's team.
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
 //  The the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
 // Loaded by patch2.js; waits for patch4.js.
-// ---------- TEMPORARY (Dec 19): score overlay open to anyone with the link. Set OV_OPEN=false to go back to verified-only ----------
-(function(){const OV_OPEN=true;if(!window.OV||!OV_OPEN)return;
+// ---------- Overlay open switch (Dec 19). OV_OPEN=false = verified players/parents + admin only (re-locked Dec 21) ----------
+(function(){const OV_OPEN=false;if(!window.OV||!OV_OPEN)return;
   try{Object.defineProperty(window,'__ovLocked',{configurable:true,get(){return false},set(v){}})}catch(e){}
   const go=()=>{try{const el=document.getElementById('ovl');if(el){el.dataset.h='';if(el.querySelector('.ovmsg'))el.innerHTML=''}if(typeof drawOv==='function')drawOv()}catch(e){}};
   go();setTimeout(go,800);setTimeout(go,2500);setTimeout(go,6000)})();
@@ -217,6 +218,58 @@
   if(A.join)A.join=(function(o){return function(){const r=((document.getElementById('g_role')||{}).value||''),t=((document.getElementById('g_team')||{}).value||'');
     if(r==='Player'&&teamDiv(t)==='14U'){toast('14U players: please have a parent sign in for you');const el=document.getElementById('g_role');if(el)el.focus();return}
     return o.apply(this,arguments)}})(A.join);
+
+  // ---------- Tiebreaks (Dec 21): same record → head-to-head (if they played), then SET RATIO, then POINT DIFFERENTIAL, then seed ----------
+  {const baseStandings=function(p){const k='st:'+p.id;if(k in memo)return memo[k];memo[k]={rows:[],complete:false};if(isBr(p))return memo[k];
+    const n=psize(p);const st={};
+    for(let i=0;i<n;i++){const id=slotTeam(p,i);if(id)st[id]={id,seed:i+1,w:0,l:0,sw:0,sl:0,pf:0,pa:0}}
+    const res=defs(p).map(d=>result(p,d.n));const complete=res.every(Boolean)&&Object.keys(st).length===n;
+    res.forEach(r=>{if(!r)return;const W=st[r.winner],L=st[r.loser];if(!W||!L)return;W.w++;L.l++;
+      if(r.t.forfeit){W.sw+=2;L.sl+=2;return}
+      const A=st[r.a],B=st[r.b];let a2=0,b2=0;
+      for(let i=0;i<3;i++){const s=r.m.sets[i]||[0,0];const w=setWinner(s,i);if(!w)break;A.pf+=s[0];A.pa+=s[1];B.pf+=s[1];B.pa+=s[0];
+        if(w==='A'){A.sw++;B.sl++;a2++}else{B.sw++;A.sl++;b2++}if(a2===2||b2===2)break}});
+    const ratio=x=>x.sl===0?(x.sw>0?1e9:0):x.sw/x.sl;
+    const h2h=(x,y)=>{const r=res.find(r=>r&&((r.a===x.id&&r.b===y.id)||(r.a===y.id&&r.b===x.id)));return r?(r.winner===x.id?-1:1):0};
+    const pd=x=>x.pf-x.pa;
+    const rest=(x,y)=>(ratio(y)-ratio(x))||(pd(y)-pd(x))||(x.seed-y.seed);
+    let rows=Object.values(st);
+    if(complete){
+      if(p.format==='mod'){const r3=res[2],r4=res[3];const mids=[st[r4.loser],st[r3.winner]].sort((x,y)=>h2h(x,y)||rest(x,y));rows=[st[r4.winner],...mids,st[r3.loser]]}
+      else{rows.sort((x,y)=>y.w-x.w);const out=[];let i=0;while(i<rows.length){let j=i;while(j<rows.length&&rows[j].w===rows[i].w)j++;const g=rows.slice(i,j);
+        g.sort(g.length===2?(x,y)=>h2h(x,y)||rest(x,y):rest);out.push(...g);i=j}rows=out}
+      rows.forEach((r,i)=>r.place=i+1);
+    }else rows.sort((x,y)=>(y.w-x.w)||(x.l-y.l)||(x.seed-y.seed));
+    return memo[k]={rows,complete}};
+   // keep the withdrawn-team rule from patch.js on top
+   window.standings=function(p){const r=baseStandings(p);const W=wdSet();if(!W.size||r._wd||!r.rows||!r.rows.length)return r;r._wd=1;
+     const frozen=wdList().some(x=>(x.keep||[]).includes(p.id));if(frozen)return r;
+     const keep=r.rows.filter(x=>!W.has(x.id)),out=r.rows.filter(x=>W.has(x.id));if(!out.length)return r;r.rows=keep.concat(out);if(r.complete)r.rows.forEach((x,i)=>x.place=i+1);return r};
+   // 2nd-place ranking: Round 1 + Round 2 record, then head-to-head (2 tied teams that played), then set ratio, then point differential, then p1440 points, then TruVolley
+   window.rankTable=function(s){const k='rk:'+(s.pools||[]).join(',');if(memo[k])return memo[k];const rows=[];let complete=true;
+     (s.pools||[]).forEach(pid=>{const q=pool(pid);if(!q){complete=false;return}const st=standings(q);if(!st.complete){complete=false;return}const id=(st.rows[(s.place||2)-1]||{}).id;if(id)rows.push({...dayRecord(id,poolDay(q)),pool:q})});
+     const pct=x=>x.w+x.l?x.w/(x.w+x.l):0,sr=x=>x.sl?x.sw/x.sl:(x.sw?1e9:0),pr=x=>x.pa?x.pf/x.pa:(x.pf?1e9:0),pd=x=>x.pf-x.pa,tv=x=>+(((C().teams||[]).find(t=>t.id===x.id)||{}).tv||0);
+     const pts=x=>parseFloat(String(((C().teams||[]).find(t=>t.id===x.id)||{}).pts||'').replace(/[^0-9.]/g,''))||0;
+     const day=rows.length?poolDay(rows[0].pool):null;
+     const h2h=(x,y)=>{let w=0;P().filter(q=>!isBr(q)&&poolDay(q)===day).forEach(q=>defs(q).forEach(d=>{const r=result(q,d.n);if(r&&((r.a===x.id&&r.b===y.id)||(r.a===y.id&&r.b===x.id)))w=r.winner===x.id?-1:1}));return w};
+     const rest=(a,b)=>(sr(b)-sr(a))||(pd(b)-pd(a))||(pts(b)-pts(a))||(tv(b)-tv(a));
+     rows.sort((a,b)=>pct(b)-pct(a));const out=[];let i=0;while(i<rows.length){let j=i;while(j<rows.length&&pct(rows[j])===pct(rows[i]))j++;const g=rows.slice(i,j);g.sort(g.length===2?(a,b)=>h2h(a,b)||rest(a,b):rest);out.push(...g);i=j}
+     return memo[k]={rows:out,complete,pct,sr,pr,pd}};
+   // 2nd-place standings card: Sets as won-lost (with ratio) and point differential
+   window.secondsCard=(function(o){return function(d){let h=o.apply(this,arguments);if(h.indexOf('<table class="st">')<0)return h;try{
+       const sp=P().filter(p=>p.div===d&&isBr(p)).flatMap(p=>(p.slots||[]).filter(s=>s&&s.rank));const R=rankTable(sp[0]);const by={};R.rows.forEach(x=>by[x.id]=x);
+       const f=v=>v>=1e9?'∞':v.toFixed(2);const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+       h=h.replace('<th class="n">Sets</th><th class="n">Pts</th>','<th class="n">Sets</th><th class="n">Pt diff</th>');
+       h=h.replace('then set ratio, then point ratio, then p1440 points','then head-to-head (if they played each other), then set ratio, then point differential, then p1440 points');
+       const w=document.createElement('div');w.innerHTML=h;
+       w.querySelectorAll('table.st tr').forEach(tr=>{const a=tr.querySelector('.tlink[data-id]');if(!a)return;const x=by[a.dataset.id];if(!x)return;const td=tr.querySelectorAll('td.n');if(td.length<3)return;
+         td[1].innerHTML=`${x.sw}-${x.sl}<div class="sm mut">${f(R.sr(x))}</div>`;td[2].innerHTML=sg(x.pf-x.pa)});
+       return w.innerHTML}catch(e){return h}}})(secondsCard);
+   window.tieNote=function(p){const f=p.format;const R='set ratio (sets won ÷ sets lost), then point differential (points scored minus points allowed), then original seed';
+     let t='';if(f==='mod')t=`The Winners match winner finishes 1st and the Losers match loser finishes 4th. The two 1-1 teams don’t play each other, so 2nd vs 3rd goes to ${R}.`;
+     else if(f==='rr'||f==='rr4'||f==='rr5')t=`Most wins finishes highest. Teams with the same record: head-to-head first (the winner of their match). If the tied teams didn’t all play each other, or 3 or more are tied: ${R}.`;
+     if(!t)return'';const open=S.tn===p.id;return`<div class="sm" style="margin:8px 2px 4px"><span class="tlink" data-act="tntog" data-id="${p.id}">${open?'▾':'›'} How ties are broken</span>${open?`<div class="mut" style="margin-top:4px">${t}</div>`:''}</div>`};
+   bump()}
 
   // Insights and Setup tabs are for the super admin only (Dec 19)
   // Super admin can also view the app as a regular admin: ⭐ Super · Admin · Scorer · Public
