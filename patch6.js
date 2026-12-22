@@ -6,6 +6,7 @@
 //  Courts tab (Dec 22): flags double-booked courts and teams; no false alarms when matches run a few minutes late.
 //  Match times (Dec 22): typed times work on Day 2 and re-order the court. Work team guard: asks before assigning a team that plays then.
 //  Sign in (Dec 22): everyone enters a code; a changed code signs everyone out; signing out also turns Admin off.
+//  Moving a match (Dec 22): court and time have a Save button that warns about double-booking first.
 (function(){if(window.__p6)return;window.__p6=1;let tries=0;
  function go(){if(!(window.__p5&&typeof window.superView==='function'&&typeof A!=='undefined')){if(++tries<300)setTimeout(go,100);return}
   // ---------- Sign In (and 👤 team picker): "Find your athlete" search instead of scrolling the team list (Dec 21) ----------
@@ -87,6 +88,7 @@
          const end=m=>Math.max(m.m.startedAt+slotMs(),now()+3*60000);const need=Math.max(planT()[up.id],end(cs.live)+(C().warmup??10)*60000);
          if(end(lv)-need>LATE)add('amber',lv,up,`${nm} will be late for Ct ${up.court}: still ${lr==='work'?'working':'playing'} Ct ${lv.court}, then ${w(ur)} <b>${lab(up)}</b>.`)}))});
      return memo.cfx=F}
+   window.courtConflicts=conflicts;
    window.workClashes=()=>[]; // replaced by conflicts()
    window.flags=(function(o){return function(){const F=o.apply(this,arguments);if(F._cf)return F;F._cf=1;F.push(...conflicts());
      const rank={red:0,amber:1,gray:2};F.sort((a,b)=>((b.med?1:0)-(a.med?1:0))||(rank[a.lvl]-rank[b.lvl])||((b.cfx?1:0)-(a.cfx?1:0)));return F}})(flags);
@@ -207,6 +209,37 @@
   {const l=SI.json('p1440last');if(l&&!me()&&!S.g)S.g=l}
   // Setup wording
   window.vSetup=(function(o){return function(){return o.apply(this,arguments).replace('<h2>Scorer code</h2>','<h2>Sign-in code</h2>').replace(/A scorer code is set\.[^<]*?Change it any time; old codes stop working right away\./,'Players, parents, coaches and staff scorers enter this to sign in. When you change it, everyone signed in with the old code is signed out within about a minute.').replace(/placeholder="New scorer code"/,'placeholder="New sign-in code"')}})(vSetup);
+
+  // ---------- Moving a match (Dec 22): court and time are saved with a Save button, after checking for double-booking ----------
+  {const st=document.createElement('style');st.textContent='.mvbar{border:1.5px solid var(--deep);background:#eef6f7;border-radius:12px;padding:10px 12px;margin:10px 0 4px}.mvbar.bad{border-color:#b42318;background:#fff1f0}.mvbar .btns{margin-top:8px}.mvbar ul,#mvask ul{margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.4}#mvask{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}#mvask .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px;max-height:88vh;overflow:auto}#mvask h3{margin:0 0 4px;color:#b42318}';document.head.appendChild(st)}
+  const mvOrig=mi=>({court:String(mi.court),time:hhmm(schedTimes()[mi.id])});
+  const mvGet=id=>S.mv&&S.mv.id===id?S.mv:null;
+  const mvDirty=mi=>{const d=mvGet(mi.id);if(!d)return false;const o=mvOrig(mi);return d.court!==o.court||d.time!==o.time};
+  const mvApply=(mi,m,d,o)=>{if(d.court!==o.court)m.court=+d.court;if(d.time!==o.time){if(!d.time)delete m.time;else{const[h,mm]=d.time.split(':').map(Number);const x=new Date(dayStart(poolDay(mi.p)));x.setHours(h,mm,0,0);m.time=x.getTime()}}};
+  // what would be flagged if this change were saved (only problems it creates), and which courts are open at that time
+  const mvTry=(mi,d,fn)=>{const o=mvOrig(mi),mm=S.matches,keep=memo;const m=mm[mi.id]?clone(mm[mi.id]):blankMatch();mvApply(mi,m,d,o);try{S.matches={...mm,[mi.id]:m};memo={};return fn()}finally{S.matches=mm;memo=keep}};
+  function mvCheck(mi,d){const before=new Set(courtConflicts().map(f=>f.txt));const bad=mvTry(mi,d,()=>courtConflicts().filter(f=>!before.has(f.txt)));
+    bad.sort((a,b)=>(b.cs.includes(+d.court)&&/double-booked/.test(b.txt)?1:0)-(a.cs.includes(+d.court)&&/double-booked/.test(a.txt)?1:0));
+    let open=[];const sameT=d.time===mvOrig(mi).time;if(bad.some(f=>/double-booked/.test(f.txt)))open=mvTry(mi,d,()=>{const L=allMatches(),me=L.find(x=>x.id===mi.id);const busy=new Set(L.filter(x=>x!==me&&x.st!=='final'&&overlapMs(x,me)).map(x=>x.court));L.filter(x=>x!==me&&x.st==='live').forEach(x=>{if(me.st==='live')busy.add(x.court)});return courts().filter(c=>!busy.has(c)&&!(c===mi.court&&sameT))});
+    return{bad,open}}
+  const mvErr=d=>!d.court?'Enter a court number.':!courts().includes(+d.court)?'Court '+esc(d.court)+' isn’t one of this event’s courts.':'';
+  function mvBar(mi){if(!mvDirty(mi))return'';const d=mvGet(mi.id),o=mvOrig(mi);const e=mvErr(d);const what=[d.court!==o.court?`Court ${esc(o.court)} → <b>${esc(d.court||'?')}</b>`:'',d.time!==o.time?`time → <b>${d.time?fmt(new Date('2026-01-01T'+d.time).getTime()):'original'}</b>`:''].filter(Boolean).join(' · ');
+    const ck=e?null:mvCheck(mi,d),bad=ck&&ck.bad.length;
+    return`<div class="mvbar${e||bad?' bad':''}"><div class="b">${e?'⚠ '+e:bad?(ck.bad.some(f=>/double-booked/.test(f.txt))?'⚠ That court is already being used':'⚠ This causes a conflict'):'Not saved yet'}</div><div class="sm">${what}${bad?' · not saved yet':''}</div><div class="btns"><button class="btn pri" data-act="mvsave" data-id="${esc(mi.id)}"${e?' disabled':''}>Save</button><button class="btn" data-act="mvcancel">Cancel</button></div></div>`}
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!isAdmin())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||h.indexOf('data-chg="mcourt"')<0)return h;if(S.mv&&S.mv.id!==mi.id)S.mv=null;const d=mvGet(mi.id);
+    h=h.replace(/<input type="number" value="[^"]*" data-chg="mcourt"/,x=>x.replace('data-chg="mcourt"','data-mv="court" inputmode="numeric"').replace(/value="[^"]*"/,`value="${esc(d?d.court:String(mi.court))}"`));
+    h=h.replace(/<input type="time" value="[^"]*" data-chg="mtime"/,x=>x.replace('data-chg="mtime"','data-mv="time"').replace(/value="[^"]*"/,`value="${esc(d?d.time:hhmm(schedTimes()[mi.id]))}"`));
+    return h.replace('<label class="f">Working team</label>',`<div id="mvbar">${mvBar(mi)}</div><label class="f">Working team</label>`)}})(vScore);
+  document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.mv)return;const mi=findMatch(t.dataset.id);if(!mi)return;if(!mvGet(mi.id))S.mv={id:mi.id,...mvOrig(mi)};S.mv[t.dataset.mv]=t.dataset.mv==='court'?String(t.value||'').replace(/\D/g,'').replace(/^0+/,''):t.value;
+    const b=document.getElementById('mvbar');if(b)b.innerHTML=mvBar(mi)});
+  const mvClose=()=>{const x=document.getElementById('mvask');if(x)x.remove()};
+  function mvDo(id){const mi=findMatch(id),d=mvGet(id);mvClose();if(!mi||!d||!isAdmin())return;const o=mvOrig(mi);S.mv=null;const a=document.activeElement;if(a&&a.blur)a.blur();editMatch(id,m=>mvApply(mi,m,d,o));bump();render();toast('✓ Saved: Court '+(d.court||o.court)+(d.time!==o.time&&d.time?' at '+fmt(new Date('2026-01-01T'+d.time).getTime()):''))}
+  A.mvcancel=()=>{S.mv=null;mvClose();const a=document.activeElement;if(a&&a.blur)a.blur();render()};
+  A.mvsave=el=>{const mi=findMatch(el.id),d=mi&&mvGet(mi.id);if(!d||!isAdmin()||mvErr(d))return;const ck=mvCheck(mi,d);if(!ck.bad.length){mvDo(mi.id);return}
+    mvClose();const dbl=ck.bad.some(f=>/double-booked/.test(f.txt));const x=document.createElement('div');x.id='mvask';const L=ck.bad.slice(0,5);
+    x.innerHTML=`<div class="sheet"><h3>⚠ ${dbl?'Court already being used':'This causes a conflict'}</h3><div class="sm mut">Nothing has been saved yet.</div><ul>${L.map(f=>`<li>${f.txt.replace(/ (Move one to another court or time|Move one of the matches|Pick another work team)\./,'')}</li>`).join('')}</ul>${ck.bad.length>5?`<div class="sm mut">and ${ck.bad.length-5} more</div>`:''}${dbl?`<div class="sm" style="margin-top:10px">${ck.open.length?'<b>Other courts open at that time:</b> '+ck.open.join(', '):'No other court is open at that time.'}</div>`:''}
+      <div class="btns" style="margin-top:14px"><button class="btn pri" id="mvback">Go back and change it</button><button class="btn warn" id="mvany">Save anyway</button></div></div>`;
+    document.body.appendChild(x);x.querySelector('#mvback').onclick=mvClose;x.querySelector('#mvany').onclick=()=>mvDo(mi.id)};
 
   try{bump();render();renderModal()}catch(e){}}
  go()})();
