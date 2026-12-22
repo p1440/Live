@@ -5,6 +5,7 @@
 //  Team field shows only for Players and Parents (coaches, staff, fans and admins don't pick a team).
 //  Courts tab (Dec 22): flags double-booked courts and teams; no false alarms when matches run a few minutes late.
 //  Match times (Dec 22): typed times work on Day 2 and re-order the court. Work team guard: asks before assigning a team that plays then.
+//  Sign in (Dec 22): everyone enters a code; a changed code signs everyone out; signing out also turns Admin off.
 (function(){if(window.__p6)return;window.__p6=1;let tries=0;
  function go(){if(!(window.__p5&&typeof window.superView==='function'&&typeof A!=='undefined')){if(++tries<300)setTimeout(go,100);return}
   // ---------- Sign In (and 👤 team picker): "Find your athlete" search instead of scrolling the team list (Dec 21) ----------
@@ -136,6 +137,76 @@
        let pick=null;for(const side of['L','W']){for(const x of done){if(pick||x.p.div!==mi.p.div||poolDay(x.p)!==poolDay(mi.p))continue;const w=tally(x.m).winner;if(!w)continue;const id=(w==='A')===(side==='W')?x.a:x.b;if(!W.has(id)&&!grp.some(g=>busy(id,g)))pick=id}}
        if(pick)grp.forEach(x=>{x.work=x.defW=pick;x.wLab=null;const pl=tname(pick).split(' / ');x.wL=x.split==null?tname(pick):(pl[x.split]||pl[0]).trim()+' (split work'+(grp.length>1?' · partner on Ct '+grp.find(g=>g!==x).court:'')+')'});
        grp.forEach(x=>claim(mi.work,x))})}catch(e){}return L}})(allMatches);
+
+  // ---------- Sign in (Dec 22): everyone picks who they are, fills in their info and enters a code ----------
+  //  Player, Parent, Coach, Fan: the sign-in (scorer) code. Staff: the sign-in code = scorer, the admin code = Admin, then "are you the super admin?".
+  //  Wrong code = public view only. When a code changes, every phone signed in with the old one is signed out (checked every minute and when the app opens).
+  //  Signing out always signs this phone out of everything, so Admin and phone numbers never stay behind.
+  {const st=document.createElement('style');st.textContent='header .logo{touch-action:manipulation;-webkit-user-select:none;user-select:none}#supask{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}#supask .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px}#supask h3{margin:0 0 4px}.gate .cdin,.cdin{width:100%;box-sizing:border-box;font-size:20px;padding:11px 12px;border:1.5px solid #cfd8dc;border-radius:10px;margin:8px 0}.gcode{border:1.5px solid var(--deep);background:#eef6f7;border-radius:12px;padding:4px 12px 8px;margin-top:14px}.gcode.bad{border-color:#b42318;background:#fff7f7}.gnote{background:#fff4e5;border-radius:10px;padding:9px 11px;margin:0 0 10px;font-size:14px}';document.head.appendChild(st)}
+  const SI={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}},json:k=>{try{return JSON.parse(SI.get(k)||'null')}catch(e){return null}},busy:false,note:'',bad:''};
+  const siRpc=async(fn,a)=>{if(!window.SB2)return{error:1};try{return await window.SB2.rpc(fn,a||{})}catch(e){return{error:e}}};
+  window.vGate=(function(o){return function(){let h=o.apply(this,arguments);let rl='';const h0=h;h=h.replace(/<label class="f">I am a…<\/label><select id="g_role">[\s\S]*?<\/select>/,x=>{rl=x;return''});if(!rl)return h0;
+    rl=rl.replace(/<option ([^>]*)>Staff \/ volunteer<\/option>/,()=>`<option ${(S.g||{}).role==='Staff'?'selected':''}>Staff</option>`);
+    const code=`<div class="gcode${SI.bad?' bad':''}"><label class="f" for="g_code">Code</label><input type="password" class="cdin" id="g_code" inputmode="numeric" autocomplete="off" placeholder="Enter your code"><div class="legend" id="g_codemsg">${SI.bad?`<b style="color:#b42318">${esc(SI.bad)}</b>`:'Get today’s code from the p1440 tournament desk.'}</div></div>`;
+    h=h.replace('<div class="two">',rl+'<div class="two">').replace('<label style="display:flex;gap:8px',code+'<label style="display:flex;gap:8px');
+    h=h.replace('To enter scores, we just need your information.','To enter scores, fill this in and add the code from the tournament desk.');
+    if(SI.note)h=h.replace('<h1>',`<div class="gnote">${esc(SI.note)}</div><h1>`);return h}})(vGate);
+  function askSuper(){if(document.getElementById('supask'))return;const d=document.createElement('div');d.id='supask';
+    d.innerHTML='<div class="sheet"><h3>✓ Admin is unlocked</h3><div class="sm mut">Are you the super admin? Enter that code, or continue as Admin.</div><input type="password" class="cdin" id="supin" inputmode="numeric" autocomplete="off" placeholder="Super admin code"><div class="btns"><button class="btn pri" id="supgo">Unlock super admin</button><button class="btn" id="supno">No, continue as Admin</button></div></div>';
+    document.body.appendChild(d);d.querySelector('#supno').onclick=()=>d.remove();const inp=d.querySelector('#supin');
+    const go=async()=>{const v=(inp.value||'').trim();if(!v)return;const r=await siRpc('super_check',{p_code:v});
+      if(!r||r.error){toast('No connection. Try again.');return}if(r.data!==true){inp.value='';toast('Wrong super admin code');return}
+      if(!realAdmin()){d.remove();return}S.adminCode=v;SI.set('p1440code',v);d.remove();await checkSuper();toast('⭐ Super admin unlocked on this phone')};
+    d.querySelector('#supgo').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()}}
+  A.unlock=(function(o){return async function(){const r=await o.apply(this,arguments);if(realAdmin()&&!isSuper())askSuper();return r}})(A.unlock);
+  // sign out = everything: name, sign-in code, Admin
+  const wipe=()=>{try{hideUndo()}catch(e){}['p1440me','p1440scode','p1440cv'].forEach(k=>SI.set(k,null));['supask','scprompt'].forEach(i=>{const d=document.getElementById(i);if(d)d.remove()})};
+  A.lock=(function(o){return function(){wipe();const r=o.apply(this,arguments);renderNav();toast('Signed out. You can still follow scores.');return r}})(A.lock);
+  A.signout=(function(o){return function(){if(realAdmin())return A.lock();wipe();const r=o.apply(this,arguments);renderNav();return r}})(A.signout);
+  A.signin=(function(o){return function(){if(!SI.keep){SI.note='';SI.bad=''}return o.apply(this,arguments)}})(A.signin);
+  const teamDivOf=id=>((C().teams||[]).find(t=>t.id===id)||{}).div||'';
+  A.join=async()=>{if(SI.busy)return;const g=k=>((document.getElementById('g_'+k)||{}).value||'').trim();
+    const r={first:g('first'),last:g('last'),phone:g('phone'),email:g('email'),role:g('role'),team:g('team'),optin:!!(document.getElementById('g_optin')||{}).checked};const v=g('code');
+    if(!r.role||r.role==='Choose one'){toast('Please pick who you are');return}
+    if(!r.first||!r.last){toast('Please enter your first and last name');return}
+    if(r.phone.replace(/\D/g,'').length<10){toast('Please enter a 10-digit phone number');return}
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)){toast('Please enter a valid email');return}
+    if((r.role==='Player'||r.role==='Parent')&&!r.team){toast('Please choose your athlete’s team');return}
+    if(r.role==='Player'&&teamDivOf(r.team)==='14U'){toast('14U players: please have a parent sign in for you');return}
+    const staff=r.role==='Staff';if(!v&&(staff||S.scSet!==false)){toast('Enter your code');const i=document.getElementById('g_code');if(i)i.focus();return}
+    SI.busy=true;const btn=document.getElementById('g_go');if(btn){btn.disabled=true;btn.textContent='One sec…'}
+    const back=(msg,clear)=>{if(btn){btn.disabled=false;btn.textContent='Sign in'}const i=document.getElementById('g_code');if(clear){SI.bad=msg;if(i)i.value='';if(S.g)delete S.g.code;const m=document.getElementById('g_codemsg');if(m){m.innerHTML='<b style="color:#b42318">'+esc(msg)+'</b>';m.parentElement.classList.add('bad')}}toast(msg)};
+    try{const q=await siRpc('sign_in_code',{p_code:v,p_staff:staff});const k=q&&!q.error?q.data:null;
+      if(!k){back('No connection. Try again.');return}
+      if(k==='locked'){back('Too many wrong codes. Wait 15 minutes and try again.',true);return}
+      if(k==='wrong'){back('Wrong code. You can still follow scores in the public view.',true);return}
+      const ver=await siRpc('code_versions');
+      if(realAdmin()){S.admOK=false;S.supOK=false;S.adminMem=null;S.adminCode='';S.contacts=undefined;S.ins=undefined;['p1440admin','p1440code','p1440view','p1440sview'].forEach(x=>SI.set(x,null));S.viewAs='admin'}
+      let pending=false;try{await store.register(r)}catch(e){pending=true}
+      SI.set('p1440me',JSON.stringify({...r,pending}));SI.set('p1440name',r.first+' '+r.last);SI.set('p1440last',null);SI.set('p1440scode',v||null);
+      if(ver&&!ver.error&&ver.data)SI.set('p1440cv',JSON.stringify({s:ver.data.s,a:ver.data.a,code:v}));else SI.set('p1440cv',null);
+      if(S.g)delete S.g.code;SI.note='';SI.bad='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+      if(k!=='scorer'){SI.set('p1440scode',null);S.admOK=true;S.adminMem='srv';S.adminCode=v;SI.set('p1440admin','srv');SI.set('p1440code',v);SI.set('p1440view','admin');S.viewAs='admin';S.contacts=undefined;S.ins=undefined}
+      S.view=k==='scorer'?(S.prevView&&S.prevView!=='signin'?S.prevView:'home'):'home';if(window.SY){SY.blocked=false}bump();renderNav();render();window.scrollTo(0,0);if(window.kickAll)kickAll();if(window.pollMatches)pollMatches(true);
+      if(k==='scorer')toast('Signed in as '+r.first+'. You can keep score now.');else{await checkSuper();if(isSuper())toast('⭐ Super admin unlocked on this phone');else{toast('Admin unlocked on this phone');askSuper()}}
+    }finally{SI.busy=false;const b2=document.getElementById('g_go');if(b2&&b2.disabled){b2.disabled=false;b2.textContent='Sign in'}}};
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='g_code')A.join()});
+  // ---------- a changed code signs phones out ----------
+  function forceOut(){const m=me();const keep=m?{first:m.first,last:m.last,phone:m.phone,email:m.email,role:m.role,team:m.team,optin:m.optin}:null;const back=S.view;if(realAdmin())A.lock();else{wipe();S.modal=null;renderModal()}
+    if(keep)SI.set('p1440last',JSON.stringify(keep));S.g=keep?{...keep}:{};SI.note='The code has changed. Please sign in again with the new code.';SI.bad='';SI.keep=1;S.view=['courts','work','stats','badges','setup','insights'].includes(back)?'home':back;try{A.signin()}finally{SI.keep=0}renderNav();toast('The code has changed. Please sign in again.')}
+  let vBusy=false;async function checkVer(codeErr){if(vBusy||SI.busy||!window.SB2||(!me()&&!realAdmin()))return;vBusy=true;try{const r=await siRpc('code_versions');if(!r||r.error||!r.data)return;const n=r.data,cv=SI.json('p1440cv');
+      const save=()=>SI.set('p1440cv',JSON.stringify({s:n.s,a:n.a,code:realAdmin()?'':SI.get('p1440scode')||''}));
+      if(realAdmin()){if(cv&&cv.a===n.a)return;const q=await siRpc('admin_check',{p_code:adminCode()});if(!q||q.error)return;if(q.data===true)save();else forceOut();return}
+      if(!me())return;if(n.open){save();return}const sc=SI.get('p1440scode');if(!sc){forceOut();return}
+      if(cv&&cv.code===sc){if(cv.s!==n.s)forceOut();else if(codeErr&&window.SY){setTimeout(()=>{SY.blocked=false;if(window.kickAll)kickAll()},30000)}return}
+      const q=await siRpc('scorer_check',{p_code:sc});if(!q||q.error)return;if(q.data===true)save();else forceOut()}finally{vBusy=false}}
+  window.checkVer=checkVer;
+  setInterval(()=>{if(document.visibilityState!=='hidden')checkVer()},60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden')checkVer()});setTimeout(checkVer,1200);
+  // a save refused for its code: check right away instead of the old "Scorer code needed" box
+  let lastErr=0;setInterval(()=>{if(window.SY&&SY.state==='code'&&(me()||realAdmin())){const d=document.getElementById('scprompt');if(d)d.remove();if(Date.now()-lastErr>30000){lastErr=Date.now();checkVer(true)}}},1000);
+  {const l=SI.json('p1440last');if(l&&!me()&&!S.g)S.g=l}
+  // Setup wording
+  window.vSetup=(function(o){return function(){return o.apply(this,arguments).replace('<h2>Scorer code</h2>','<h2>Sign-in code</h2>').replace(/A scorer code is set\.[^<]*?Change it any time; old codes stop working right away\./,'Players, parents, coaches and staff scorers enter this to sign in. When you change it, everyone signed in with the old code is signed out within about a minute.').replace(/placeholder="New scorer code"/,'placeholder="New sign-in code"')}})(vSetup);
 
   try{bump();render();renderModal()}catch(e){}}
  go()})();
