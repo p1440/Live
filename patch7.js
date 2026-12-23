@@ -3,7 +3,7 @@
 //     Urgent notes also show as a red banner on every page (each phone can close it). Saved on the server one note at a time (note_op).
 //  🏐 Serving order: at the start of each set the scorer picks who serves first and each team's 1st/2nd server.
 //     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
-//     🏐 shows next to the server on the scorer screen and the score overlay. "Who's serving?" fixes it if it gets out of step.
+//     🏐 shows next to the server on the scorer screen, the public score page and the score overlay. "Who's serving?" fixes it if it gets out of step.
 //  Sides: no more Side A/B pick. Switch-sides reminders stay; "Switched ✓" or 🔄 flips the two score boxes on the scorer's screen.
 //  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter, no "your team" dot).
 (function(){if(window.__p7)return;window.__p7=1;
@@ -146,6 +146,10 @@
       const line=sv.t===sd?`<div class="srvl">🏐 ${esc(first(two(id)[sv.i]))} serving</div>`:`<div class="srvl rc">Receiving</div>`;
       h=h.replace(re,(x,a,b)=>(sv.t===sd?a.replace('">','" data-srv="1">'):a)+b+line)});
     return h.replace(/<div class="tp (a|b)" data-srv="1">/,'<div class="tp $1 srvon">')}})(vScore);
+  // public score page: 🏐 under the serving team's names (Dec 23)
+  window.vScorePublic=(function(o){return function(mi){let h=o.apply(this,arguments);try{if(!mi||mi.st==='final')return h;const sv=serverNow(mi.m);if(!sv||sv.unk)return h;
+      ['A','B'].forEach(sd=>{const id=sd==='A'?mi.a:mi.b;const re=new RegExp('(<div class="pubt '+(sd==='A'?'a':'b')+'"><div class="nm">[\\s\\S]*?</div>)');
+        h=h.replace(re,'$1'+(sv.t===sd?`<div class="srvl">🏐 ${esc(first(two(id)[sv.i]))} serving</div>`:'<div class="srvl rc">Receiving</div>'))})}catch(e){}return h}})(vScorePublic);
   // score overlay preview inside the app (if any) uses the same overlay code
   ovWrap();
   try{bump();render()}catch(e){}}
