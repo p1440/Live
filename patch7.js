@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch7.js (Dec 23). Loaded by patch5.js; loads patch8.js (events).
 //  📣 Tournament Director Announcements: card under Site Map on the home page. Admins post, edit and delete; the poster's name shows.
 //     Urgent notes also show as a red banner on every page (each phone can close it). Saved on the server one note at a time (note_op).
