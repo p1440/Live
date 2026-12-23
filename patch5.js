@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch5.js (Dec 19): super admin view switch.
 //  Super admin = a phone unlocked with the SUPER ADMIN CODE (server: super_secret / super_check). It works everywhere the admin code works.
 //  Regular admins never see a super admin option. Super admin gets Admin · Scorer · Public centered at the top,
