@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // ===== Dec 16: reliable + secure sync (v2) =====
 //  - Admin code is checked by the server (the app no longer needs the code's hash in the public settings).
 //  - Scores save through save_match: scorer code (once the desk sets one) + version check, so two phones never erase each other.
