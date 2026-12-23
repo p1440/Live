@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch8.js (Dec 23): events. Loaded by patch7.js.
 //  p1440.live always opens the live event. Home: "Next event" card (top once the live event is over, a small "Coming up" list otherwise)
 //  and a discreet "Past events" link at the bottom. Past events open read-only (?past=<slug>), with a banner back to the current event.
