@@ -1,4 +1,4 @@
-// p1440 Live — patch7.js (Dec 23). Loaded by patch5.js.
+// p1440 Live — patch7.js (Dec 23). Loaded by patch5.js; loads patch8.js (events).
 //  📣 Tournament Director Announcements: card under Site Map on the home page. Admins post, edit and delete; the poster's name shows.
 //     Urgent notes also show as a red banner on every page (each phone can close it). Saved on the server one note at a time (note_op).
 //  🏐 Serving order: at the start of each set the scorer picks who serves first and each team's 1st/2nd server.
@@ -172,7 +172,7 @@
     if(!L.length)h+='<div class="card empty"><b>No matches are live right now.</b><div class="sm mut" style="margin-top:4px">This page fills in as soon as a scorer starts a match.</div></div>';
     return h+L.map(lvRow).join('')}
   A.lvdiv=d=>{S.lvdiv=d.v||'';render()};
-  window.vHome=(function(o){return function(){if(S.view==='live')return vLive();let h=o.apply(this,arguments);if(S.div!=null&&divs().includes(S.div))return h;
+  window.vHome=(function(o){return function(){if(S.view==='live')return vLive();let h=o.apply(this,arguments);if(S.div!=null&&divs().includes(S.div))return h;if(window.EVMODE&&EVMODE.kind==='past')return h;
     const n=liveList().length;const box=`<button class="cmhome${n?' lvbox':''}" data-act="go" data-v="live"><span class="i">${n?'🔴':'⚪'}</span><span class="sp"><div class="t">Live Matches${n?' ('+n+')':''}</div><div class="s">${n?'Watch scores, Player IDs and live video now':'None live right now. Check back when play starts.'}</div></span><span class="mut" style="font-size:22px">›</span></button>`;
     const m=h.match(/<button class="cmhome" data-act="go" data-v="map"/);if(m){const j=h.indexOf(m[0]);return h.slice(0,j)+box+h.slice(j)}
     const i=h.indexOf('<div class="hero">');return i<0?box+h:h.slice(0,i)+box+h.slice(i)}})(vHome);
@@ -256,3 +256,4 @@
   ovWrap();
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p8load)return;window.__p8load=1;var s=document.createElement('script');s.src='patch8.js?v='+Date.now();document.body.appendChild(s)})();
