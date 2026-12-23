@@ -25,7 +25,7 @@
 //  p1440 APP is PAUSED: no home box, tab or memo banner (data kept).
 //  The the 🔐 Is this your team? box (team page) are hidden from the public (not signed in).
 //  The 🔒 Admin pill is hidden from parents/players; unlock by tapping the p1440 logo 5 times or opening the site with ?admin.
-// Loaded by patch2.js; waits for patch4.js. Loads patch6.js (newer additions).
+// Loaded by patch2.js; waits for patch4.js. Loads patch6.js and patch7.js (newer additions).
 // ---------- Overlay open switch (Dec 19). OV_OPEN=false = verified players/parents + admin only (re-locked Dec 21) ----------
 (function(){const OV_OPEN=false;if(!window.OV||!OV_OPEN)return;
   try{Object.defineProperty(window,'__ovLocked',{configurable:true,get(){return false},set(v){}})}catch(e){}
@@ -331,3 +331,4 @@
   try{bump();renderNav();render()}catch(e){}}
  go()})();
 (function(){if(location.protocol.indexOf('http')!==0||window.__p6load)return;window.__p6load=1;var s=document.createElement('script');s.src='patch6.js?v='+Date.now();document.body.appendChild(s)})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p7load)return;window.__p7load=1;var s=document.createElement('script');s.src='patch7.js?v='+Date.now();document.body.appendChild(s)})();
