@@ -8,6 +8,7 @@
 //  Match times (Dec 22): typed times work on Day 2 and re-order the court. Work team guard: asks before assigning a team that plays then.
 //  Sign in (Dec 22): everyone enters a code; a changed code signs everyone out; signing out also turns Admin off.
 //  Moving a match (Dec 22): court and time have a Save button that warns about double-booking first.
+//  Playoff courts (Dec 22): brackets can carry set courts and slots (championship courts for the top seeds).
 (function(){if(window.__p6)return;window.__p6=1;let tries=0;
  function go(){if(!(window.__p5&&typeof window.superView==='function'&&typeof A!=='undefined')){if(++tries<300)setTimeout(go,100);return}
   // ---------- Sign In (and 👤 team picker): "Find your athlete" search instead of scrolling the team list (Dec 21) ----------
@@ -130,16 +131,20 @@
   //  If the automatic pick already plays or works another court at that time, use a free team from the same division (latest round, losers first).
   //  Planned split work stays together. Teams picked by hand, and matches already started, are never changed.
   window.allMatches=(function(o){return function(){const L=o.apply(this,arguments);if(L._wf)return L;L._wf=1;try{
+     // a started match remembers its split partner (m.splitPair): mark both courts as one split
+     L.forEach(mi=>{const pid=mi.m&&mi.m.splitPair;if(!pid||mi.split!=null||!mi.work)return;const x=L.find(y=>y.id===pid);if(!x||x.work!==mi.work||(x.split!=null&&x.splitKey!==mi.splitKey&&L.some(z=>z!==x&&z.splitKey===x.splitKey&&z.st!=='final')))return;
+       const[a,b]=mi.seq<x.seq?[mi,x]:[x,mi];a.split=0;b.split=1;a.splitKey=b.splitKey='m:'+a.id;const pl=tname(mi.work).split(' / ');[[a,0,b],[b,1,a]].forEach(([m,i,o])=>{m.wL=(pl[i]||pl[0]).trim()+' (split work · partner on Ct '+o.court+')'})});
      const hand=mi=>!!(mi.m&&(mi.m.workOverride||mi.m.workTeam||mi.m.splitPair));const open=L.filter(mi=>mi.st!=='final');if(!open.some(mi=>mi.st==='up'&&mi.work&&!hand(mi)))return L;
      const plays={},works={};open.forEach(mi=>[mi.a,mi.b].forEach(id=>{if(id)(plays[id]=plays[id]||[]).push(mi)}));
      const claim=(id,mi)=>{(works[id]=works[id]||[]).push(mi)};const busy=(id,mi)=>id===mi.a||id===mi.b||(plays[id]||[]).some(x=>x!==mi&&overlapMs(x,mi))||(works[id]||[]).some(x=>x!==mi&&!sameSplit(x,mi)&&overlapMs(x,mi));
      open.forEach(mi=>{if(mi.work&&(mi.st==='live'||hand(mi)))claim(mi.work,mi)});
      const T=planT(),done=L.filter(x=>x.st==='final'&&!x.wdv&&x.a&&x.b).sort((x,y)=>(T[y.id]-T[x.id])||(x.m.finishedAt-y.m.finishedAt));const W=wdSet();
      const seen=new Set();open.forEach(mi=>{if(mi.st!=='up'||!mi.work||hand(mi)||seen.has(mi))return;const grp=mi.splitKey?open.filter(x=>x.splitKey===mi.splitKey&&x.work===mi.work):[mi];grp.forEach(x=>seen.add(x));
-       if(grp.some(x=>x.st!=='up'||hand(x))||!grp.some(x=>busy(mi.work,x))){grp.forEach(x=>claim(mi.work,x));return}
-       let pick=null;for(const side of['L','W']){for(const x of done){if(pick||x.p.div!==mi.p.div||poolDay(x.p)!==poolDay(mi.p))continue;const w=tally(x.m).winner;if(!w)continue;const id=(w==='A')===(side==='W')?x.a:x.b;if(!W.has(id)&&!grp.some(g=>busy(id,g)))pick=id}}
-       if(pick)grp.forEach(x=>{x.work=x.defW=pick;x.wLab=null;const pl=tname(pick).split(' / ');x.wL=x.split==null?tname(pick):(pl[x.split]||pl[0]).trim()+' (split work'+(grp.length>1?' · partner on Ct '+grp.find(g=>g!==x).court:'')+')'});
-       grp.forEach(x=>claim(mi.work,x))})}catch(e){}return L}})(allMatches);
+       // only matches that haven't started can change; if their split partner is already playing, just the open one gets a new team
+       const ups=grp.filter(x=>x.st==='up'&&!hand(x)),old=mi.work;if(!ups.some(x=>busy(old,x))){grp.forEach(x=>claim(old,x));return}
+       let pick=null;for(const side of['L','W']){for(const x of done){if(pick||x.p.div!==mi.p.div||poolDay(x.p)!==poolDay(mi.p))continue;const w=tally(x.m).winner;if(!w)continue;const id=(w==='A')===(side==='W')?x.a:x.b;if(id!==old&&!W.has(id)&&!ups.some(g=>busy(id,g)))pick=id}}
+       if(pick){const whole=ups.length===grp.length&&grp.length>1;ups.forEach(x=>{x.work=x.defW=pick;x.wLab=null;if(!whole){x.split=null;x.splitKey=null}const pl=tname(pick).split(' / ');x.wL=whole?(pl[x.split]||pl[0]).trim()+' (split work · partner on Ct '+grp.find(g=>g!==x).court+')':tname(pick)})}
+       grp.forEach(x=>claim(x.work,x))})}catch(e){}return L}})(allMatches);
 
   // ---------- Sign in (Dec 22): everyone picks who they are, fills in their info and enters a code ----------
   //  Player, Parent, Coach, Fan: the sign-in (scorer) code. Staff: the sign-in code = scorer, the admin code = Admin, then "are you the super admin?".
@@ -241,6 +246,33 @@
     x.innerHTML=`<div class="sheet"><h3>⚠ ${dbl?'Court already being used':'This causes a conflict'}</h3><div class="sm mut">Nothing has been saved yet.</div><ul>${L.map(f=>`<li>${f.txt.replace(/ (Move one to another court or time|Move one of the matches|Pick another work team)\./,'')}</li>`).join('')}</ul>${ck.bad.length>5?`<div class="sm mut">and ${ck.bad.length-5} more</div>`:''}${dbl?`<div class="sm" style="margin-top:10px">${ck.open.length?'<b>Other courts open at that time:</b> '+ck.open.join(', '):'No other court is open at that time.'}</div>`:''}
       <div class="btns" style="margin-top:14px"><button class="btn pri" id="mvback">Go back and change it</button><button class="btn warn" id="mvany">Save anyway</button></div></div>`;
     document.body.appendChild(x);x.querySelector('#mvback').onclick=mvClose;x.querySelector('#mvany').onclick=()=>mvDo(mi.id)};
+
+  // ---------- Set courts for playoffs (Dec 22): a bracket or consolation with `sched` {match#:{c:court, sl:slot}} uses exactly those courts and slots ----------
+  //  Slot 0 = first Day 2 start, each slot = one match length. Top seeds stay on their championship court because each of their matches is set to it.
+  {let cur=null;
+   window.bracketDefs=(function(o){return function(p){const k=cur;cur=p;try{return o.apply(this,arguments)}finally{cur=k}}})(bracketDefs);
+   window.layout=(function(o){return function(D){const p=cur;const r=o.apply(this,arguments);if(p&&p.sched){const pc=poolCourts(p);D.forEach(d=>{const x=p.sched[d.n];if(!x||x.sl==null)return;d.court=+x.c;d.c=pc.indexOf(+x.c);d.slot=x.sl;d.stage=x.sl+1})}return r}})(layout);
+   window.consDefs=(function(o){return function(p){const k='cs2:'+p.id;if(memo[k])return memo[k];const L=o.apply(this,arguments);if(!p.sched||!L.length)return memo[k]=L;const par=pool(p.of),PD=bracketDefs(par),by={};PD.forEach(d=>by[mid(par,d.n)]=d);const thru=p.thru||2;const feed=PD.filter(d=>d.br<=thru).map(d=>mid(par,d.n));
+     L.forEach(d=>{const x=p.sched[d.n];if(!x||x.sl==null)return;d.court=+x.c;d.stage=x.sl+1;d.after=feed.slice();
+       // work: the quarterfinal loser if that quarterfinal is already over by then, else whoever is free
+       if(d.wk&&d.wk.pl){const q=by[mid(par,d.wk.l)];if(q&&q.slot<x.sl)d.after.push(mid(par,q.n));else d.wk={prev:'L'}}
+       else if(d.wk&&d.wk.l){const f=p.sched[d.wk.l];if(!(f&&f.sl<x.sl))d.wk={prev:'L'}}});return memo[k]=L}})(consDefs);
+   // Pairings (Allen's order): no rematch, no same club, then: enough pairs made only of first-round losers to fill the early consolation matches
+   // (later losers are working the quarterfinals then), then balanced seeds. Early matches go to the most rested pairs.
+   window.consPairs=(function(o){return function(p){const k='cp2:'+p.id;if(k in memo)return memo[k];const base=o.apply(this,arguments);if(!base||!p.sched)return memo[k]=base;const par=pool(p.of),all=bracketDefs(par),D=all.filter(d=>d.br<=(p.thru||2));
+     const pl={},lost={};D.forEach(d=>{const r=result(par,d.n);if(r){[r.a,r.b].forEach(t=>{(pl[t]=pl[t]||[]).push(d.slot)});lost[r.loser]=d.slot}});const mx=Math.max(...D.map(d=>d.slot));
+     const early=Object.values(p.sched).filter(x=>x.sl===mx+1).length;const seed=id=>{for(let i=0;i<psize(par);i++)if(slotTeam(par,i)===id)return i+1;return 99};
+     const T=base.flat().sort((a,b)=>seed(a)-seed(b)),n=T.length,ix={};T.forEach((t,i)=>ix[t]=i);const club=id=>(((C().teams||[]).find(t=>t.id===id)||{}).club||'').trim().toLowerCase();
+     const met=new Set();P().filter(q=>q.div===par.div&&!q.of).forEach(q=>defs(q).forEach(d=>{const r=result(q,d.n);if(r){met.add(r.a+'|'+r.b);met.add(r.b+'|'+r.a)}}));
+     let best=null;const go=(rem,L,c)=>{if(best&&(c[0]>best.c[0]||(c[0]===best.c[0]&&c[1]>best.c[1])))return;if(rem.length<2){const f=Math.max(0,early-L.filter(([a,b])=>lost[a]<mx&&lost[b]<mx).length);const cc=[c[0],c[1],f,c[2]];if(!best||cc.some((v,i)=>v<best.c[i]&&cc.slice(0,i).every((w,j)=>w===best.c[j])))best={c:cc,L};return}
+       const a=rem[0];for(let j=rem.length-1;j>0;j--){const b=rem[j];go(rem.filter((_,x)=>x&&x!==j),[...L,[a,b]],[c[0]+(met.has(a+'|'+b)?1:0),c[1]+(club(a)&&club(a)===club(b)?1:0),c[2]+Math.abs(ix[a]+ix[b]-(n-1))])}};go(T,[],[0,0,0]);
+     const tired=t=>{const s=(pl[t]||[]).slice().sort((a,b)=>b-a);if(s[0]!==mx)return 0;let q=1;while(s[q]===s[0]-q)q++;return q};
+     return memo[k]=best.L.map((x,i)=>({x,i,m:Math.max(tired(x[0]),tired(x[1])),s:tired(x[0])+tired(x[1])})).sort((a,b)=>(a.m-b.m)||(a.s-b.s)||(a.i-b.i)).map(y=>y.x)}})(consPairs)}
+
+  // ---------- Split work stays split after a match starts (Dec 22) ----------
+  //  The app locks the work team in at the first point; this also remembers the partner court, so a planned split is never flagged as a double-booking.
+  const splitMate=window.splitMate=mi=>{if(!mi||!mi.splitKey||!mi.work)return null;const x=allMatches().find(y=>y!==mi&&y.splitKey===mi.splitKey&&y.work===mi.work);return x?x.id:null};
+  window.editMatch=(function(o){return function(id,fn){const mi=findMatch(id),mate=mi&&mi.st==='up'?splitMate(mi):null;return o.call(this,id,m=>{const was=m.startedAt;const r=fn(m);if(!was&&m.startedAt&&mate&&!m.splitPair&&!m.workOverride)m.splitPair=mate;if(was&&!m.startedAt&&!m.workOverride)delete m.splitPair;return r})}})(editMatch);
 
   try{bump();render();renderModal()}catch(e){}}
  go()})();
