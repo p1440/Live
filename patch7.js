@@ -1,0 +1,150 @@
+// p1440 Live — patch7.js (Dec 23). Loaded by patch5.js.
+//  📣 Tournament Director Announcements: card under Site Map on the home page. Admins post, edit and delete; the poster's name shows.
+//     Urgent notes also show as a red banner on every page (each phone can close it). Saved on the server one note at a time (note_op).
+//  🏐 Serving order: at the start of each set the scorer picks who serves first and each team's 1st/2nd server.
+//     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
+//     🏐 shows next to the server on the scorer screen and the score overlay. "Who's serving?" fixes it if it gets out of step.
+//  Sides: no more Side A/B pick. Switch-sides reminders stay; "Switched ✓" or 🔄 flips the two score boxes on the scorer's screen.
+//  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter).
+(function(){if(window.__p7)return;window.__p7=1;
+ const ready=()=>typeof tally==='function'&&typeof pnames==='function'&&typeof esc==='function';
+ const curSet=m=>{try{return Math.min(tally(m).cur,2)}catch(e){return 0}};
+ const two=id=>{const n=id?pnames(id):[];return[n[0]||'Player 1',n[1]||'Player 2']};
+ const sh=id=>two(id).map(n=>jLast(n)).join(' / ');
+ const first=n=>String(n||'').trim().split(/\s+/)[0]||n;
+ // who is serving now in the current set: {t:'A'|'B', i:player index} · null = order not set · {unk:1} = log doesn't match the score
+ function serverNow(m){if(!m||!Array.isArray(m.sets)||m.forfeit||m.finishedAt)return null;let t0;try{t0=tally(m)}catch(e){return null}if(t0.done)return null;
+   const s=curSet(m),sv=(m.sv||{})[s];if(!sv||!sv.f)return null;const ord={A:sv.A||[0,1],B:sv.B||[0,1]};
+   const log=((m.rl||[])[s]||''),sc=m.sets[s]||[0,0];let a=0,b=0;for(const c of log){if(c==='A')a++;else b++}if(a!==sc[0]||b!==sc[1])return{unk:1};
+   let t=sv.f;const turns={A:-1,B:-1};turns[t]=0;const fx=sv.fx;
+   const apply=()=>{if(fx){t=fx.t;turns[t]=Math.max(0,ord[t].indexOf(fx.i))}};
+   for(let j=0;j<log.length;j++){if(fx&&fx.n===j)apply();const w=log[j];if(w!==t){t=w;turns[t]++}}
+   if(fx&&fx.n>=log.length)apply();
+   return{t,i:ord[t][((turns[t]%2)+2)%2]}}
+ window.serverNow=serverNow;
+
+ // ===================== score overlay (also runs on the overlay page) =====================
+ function ovWrap(){if(typeof ovHTML!=='function'||!window.__cdots){return false}
+   window.ovHTML=(function(o){return function(){const h=o.apply(this,arguments);try{const mi=ovPick();if(!mi||!mi.a||!mi.b)return h;const sv=serverNow(mi.m);
+       const w=document.createElement('div');w.innerHTML=h;const L=w.querySelectorAll('.ovn');if(L.length<2)return h;
+       ['A','B'].forEach((sd,n)=>{const id=sd==='A'?mi.a:mi.b;L[n].innerHTML=two(id).map((nm,k)=>(sv&&!sv.unk&&sv.t===sd&&sv.i===k?'🏐 ':'')+esc(jLast(nm))).join('<span class="ovsl">/</span>')});
+       return w.innerHTML}catch(e){return h}}})(ovHTML);
+   try{const el=document.getElementById('ovl');if(el)el.dataset.h=''}catch(e){}return true}
+ if(window.OV){let n=0;const t=()=>{if(!ovWrap()&&++n<100)setTimeout(t,100)};t();return}
+
+ let tries=0;
+ function go(){if(!(window.__p5&&typeof window.superView==='function'&&ready()&&typeof A!=='undefined'&&typeof editMatch==='function')){if(++tries<300)setTimeout(go,100);return}
+  const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+  const st=document.createElement('style');st.textContent=
+   '.tdn{border:2px solid #f0b429;background:#fffaf0}.tdn h2{display:flex;align-items:center;gap:6px}.tdn .sp{flex:1}.tdn .nt{border-top:1px solid #f1e2bd;padding:9px 0}.tdn .nt:first-of-type{border-top:0}.tdn .nt .tx{white-space:pre-wrap;font-size:15.5px;line-height:1.35}.tdn .nt .by{font-size:12.5px;color:var(--mut);margin-top:3px}.tdn .nt .by b{color:#5a4a1a}.tdn .urg{display:inline-block;background:#b42318;color:#fff;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:800;margin-right:6px;vertical-align:1px}.tdn .nb{border:0;background:none;color:var(--deep);font-weight:700;text-decoration:underline;padding:0;margin-right:12px;font-size:13px}.tdn textarea{width:100%;box-sizing:border-box;min-height:84px;font-size:16px;border:1.5px solid #cfd8dc;border-radius:10px;padding:9px}.tdn input[type=text]{width:100%;box-sizing:border-box;font-size:16px;border:1.5px solid #cfd8dc;border-radius:10px;padding:9px;margin:6px 0}.tdn label.u{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 8px}.tdn label.u input{width:auto}'+
+   '#tdban{position:sticky;top:0;z-index:40;background:#b42318;color:#fff;padding:9px 12px;display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.3}#tdban .sp{flex:1;cursor:pointer}#tdban .x{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:99px;width:28px;height:28px;flex:none;font-size:14px;padding:0}#tdban .by{opacity:.85;font-size:12.5px}'+
+   '.svc{border:2px solid #14a3a8;background:#e8f7f8;border-radius:14px;padding:10px 12px;margin:0 0 10px}.svc .q{font-weight:800;margin:8px 0 5px;font-size:14px}.svc .q:first-child{margin-top:0}.svc .ch{display:flex;gap:6px;flex-wrap:wrap}.svc .ch button{flex:1;min-width:0;border:1.5px solid #14a3a8;background:#fff;color:#0a202c;border-radius:10px;padding:9px 6px;font-weight:700;font-size:14.5px}.svc .ch button.on{background:#0a6e72;border-color:#0a6e72;color:#fff}.svc .done{margin-top:10px}.svline{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:0 0 8px;padding:7px 10px;background:#f2f7f8;border-radius:10px}.svline .sp{flex:1}.svline button,.swrow2 button{border:0;background:none;color:var(--deep);font-weight:700;text-decoration:underline;padding:0;font-size:13.5px}'+
+   '.srvl{margin:6px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px;font-size:15px;font-weight:800;color:#0a6e72}.srvl.rc{font-weight:600;color:var(--mut);font-size:13.5px}.tp.srvon{box-shadow:inset 0 0 0 3px #14a3a8;border-radius:14px}.swrow2{text-align:center;margin:0 0 8px}#svfix{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}#svfix .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px}#svfix .ch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#svfix .ch button{border:1.5px solid #14a3a8;background:#fff;border-radius:10px;padding:11px 6px;font-weight:700;font-size:15px}';
+  document.head.appendChild(st);
+
+  // ===================== 📣 Tournament Director Announcements =====================
+  const notes=()=>Array.isArray(C().notes)?C().notes:[];
+  const ago=t=>{try{return fmt(t)}catch(e){return''}};
+  const TD={open:false,edit:null,busy:false,all:false};
+  const tdName=()=>lsg('p1440tdname')||(()=>{try{const m=me();return m&&m.first?(m.first+' '+(m.last||'')).trim():''}catch(e){return''}})();
+  function tdForm(n){return`<div class="tdf"><textarea id="td_txt" maxlength="500" placeholder="e.g. Play is paused for lightning. Please clear the courts. Next update by 2:15.">${esc(n?n.txt:'')}</textarea>
+     <input type="text" id="td_by" maxlength="60" placeholder="Your name (shows on the note)" value="${esc(n?n.by:tdName())}" autocomplete="off">
+     <label class="u"><input type="checkbox" id="td_urg" ${n&&n.urgent?'checked':''}> ⚠️ Urgent: also show a red banner on every page</label>
+     <div class="btns"><button class="btn pri" data-act="tdsave" data-id="${n?esc(n.id):''}">${n?'Save':'Post'}</button><button class="btn" data-act="tdcancel">Cancel</button></div></div>`}
+  function tdCard(){const N=notes(),adm=isAdmin();if(!N.length&&!adm)return'';const show=TD.all?N:N.slice(0,3);
+    let h=`<div class="card tdn"><h2>📣 Tournament Director Announcements<span class="sp"></span>${adm&&!TD.open&&!TD.edit?'<button class="btn pri" data-act="tdnew" style="font-size:13px;padding:5px 10px">+ New</button>':''}</h2>`;
+    if(adm&&TD.open)h+=tdForm(null);
+    if(!N.length&&!TD.open)h+='<div class="sm mut">No announcements yet. Post delays, weather or schedule changes here. Everyone sees them on the home page.</div>';
+    h+=show.map(n=>TD.edit===n.id?`<div class="nt">${tdForm(n)}</div>`:`<div class="nt"><div class="tx">${n.urgent?'<span class="urg">URGENT</span>':''}${esc(n.txt)}</div><div class="by"><b>${esc(n.by)}</b> · ${ago(n.at)}${n.edited?' · edited':''}</div>${adm?`<div style="margin-top:4px"><button class="nb" data-act="tdedit" data-id="${esc(n.id)}">Edit</button><button class="nb" data-act="tddel" data-id="${esc(n.id)}" style="color:#b42318">Delete</button></div>`:''}</div>`).join('');
+    if(N.length>3)h+=`<div style="margin-top:6px"><button class="nb" data-act="tdall">${TD.all?'Show fewer':'Show all '+N.length}</button></div>`;
+    return h+'</div>'}
+  window.vHome=(function(o){return function(){let h=o.apply(this,arguments);if(S.view==='map'||(S.div!=null&&divs().includes(S.div)))return h;const card=tdCard();if(!card)return h;
+    const m=h.match(/<button class="cmhome" data-act="go" data-v="map"[\s\S]*?<\/button>/);if(m){const j=h.indexOf(m[0])+m[0].length;return h.slice(0,j)+card+h.slice(j)}
+    const i=h.indexOf('<div class="hero">');return i<0?card+h:h.slice(0,i)+card+h.slice(i)}})(vHome);
+  const typingTd=()=>{const a=document.activeElement;return a&&(a.id==='td_txt'||a.id==='td_by')};
+  async function noteOp(op,note,id){if(!window.SB2){toast('No connection. Try again.');return false}TD.busy=true;
+    try{const r=await window.SB2.rpc('note_op',{p_code:adminCode(),p_op:op,p_note:note||null,p_id:id||null});const d=r&&!r.error?r.data:null;
+      if(!d||!d.ok){toast(d&&d.err==='code'?'Your admin code no longer works. Sign in again.':d&&d.err==='bad'?'Add a message and your name.':'Not saved. Check your connection and try again.');return false}
+      const c=S.cfg||{};c.notes=d.notes;S.cfg=c;bump();return true}catch(e){toast('Not saved. Try again.');return false}finally{TD.busy=false}}
+  A.tdnew=()=>{if(!isAdmin())return;TD.open=true;TD.edit=null;render();setTimeout(()=>{const t=document.getElementById('td_txt');if(t)t.focus()},50)};
+  A.tdcancel=()=>{TD.open=false;TD.edit=null;render()};
+  A.tdedit=d=>{if(!isAdmin())return;TD.edit=d.id;TD.open=false;render()};
+  A.tdall=()=>{TD.all=!TD.all;render()};
+  A.tdsave=async d=>{if(!isAdmin()||TD.busy)return;const v=k=>((document.getElementById(k)||{}).value||'').trim();const txt=v('td_txt'),by=v('td_by'),urgent=!!(document.getElementById('td_urg')||{}).checked;
+    if(!txt){toast('Write your announcement first');return}if(!by){toast('Add your name so people know who posted it');const b=document.getElementById('td_by');if(b)b.focus();return}
+    lss('p1440tdname',by);const ok=await noteOp(d.id?'edit':'add',{txt,by,urgent},d.id||null);if(!ok)return;
+    if(!d.id){const N=notes();if(N[0])seen(N[0].id)}TD.open=false;TD.edit=null;render();toast(d.id?'✓ Announcement updated':'📣 Announcement posted')};
+  A.tddel=async d=>{if(!isAdmin()||TD.busy)return;if(!window.confirm('Delete this announcement for everyone?'))return;if(await noteOp('del',null,d.id)){render();toast('Announcement deleted')}};
+  // urgent banner on every page (each phone can close it) + a heads-up toast when a new note arrives
+  const xGet=()=>{try{return JSON.parse(lsg('p1440tdx')||'{}')||{}}catch(e){return{}}};
+  const seenSet=()=>{try{return new Set(JSON.parse(lsg('p1440tdseen')||'[]'))}catch(e){return new Set()}};
+  const seen=id=>{const s=seenSet();s.add(id);lss('p1440tdseen',JSON.stringify([...s].slice(-60)))};
+  let primed=false;
+  function tdBanner(){const ap=document.getElementById('app');if(!ap)return;let b=document.getElementById('tdban');const x=xGet();const u=notes().find(n=>n.urgent&&!x[n.id+'|'+(n.edited||n.at)]);
+    if(!u){if(b)b.remove();return}const html=`<span class="sp" data-act="go" data-v="home">⚠️ <b>${esc(u.txt)}</b><div class="by">${esc(u.by)} · ${ago(u.at)}</div></span><button class="x" data-act="tdx" data-k="${esc(u.id+'|'+(u.edited||u.at))}" aria-label="Close">✕</button>`;
+    if(!b){b=document.createElement('div');b.id='tdban';ap.parentNode.insertBefore(b,ap)}if(b.dataset.h!==html){b.innerHTML=html;b.dataset.h=html}}
+  A.tdx=d=>{const x=xGet();x[d.k]=1;const k=Object.keys(x);if(k.length>40)delete x[k[0]];lss('p1440tdx',JSON.stringify(x));tdBanner()};
+  function tdNew(){const N=notes();const s=seenSet();if(!primed){primed=true;if(!s.size&&N.length){N.forEach(n=>s.add(n.id));lss('p1440tdseen',JSON.stringify([...s]))}return}
+    const fresh=N.filter(n=>!s.has(n.id));if(!fresh.length)return;fresh.forEach(n=>seen(n.id));const n=fresh[0];if(Date.now()-(n.at||0)<3*3600e3&&!isAdmin())toast('📣 '+n.by+': '+String(n.txt).slice(0,90)+(String(n.txt).length>90?'…':''))}
+  window.render=(function(o){return function(){if(typingTd())return;const r=o.apply(this,arguments);try{tdBanner();tdNew()}catch(e){}return r}})(render);
+
+  // ===================== 🏐 serving order + sides =====================
+  // keep a point-by-point log per set (m.rl) so the server can be worked out; Switched ✓ also flips the boxes (m.lr)
+  window.editMatch=(function(o){return function(id,fn){if(typeof fn!=='function')return o.apply(this,arguments);return o.call(this,id,m=>{
+      const b=JSON.stringify(m.sets||[]),swk=m.swk;const r=fn(m);try{
+        const B=JSON.parse(b),N=m.sets||[];const ch=[];for(let i=0;i<3;i++)for(let k=0;k<2;k++){const d=((N[i]||[])[k]||0)-((B[i]||[])[k]||0);if(d)ch.push([i,k,d])}
+        if(ch.length){if(N.every(s=>!(s||[])[0]&&!(s||[])[1])){delete m.rl;delete m.sv}
+          else if(ch.length===1&&Math.abs(ch[0][2])===1){const[i,k,d]=ch[0];const c=k?'B':'A';const rl=Array.isArray(m.rl)?m.rl.slice():['','',''];while(rl.length<3)rl.push('');
+            if(d>0)rl[i]=(rl[i]||'')+c;else{const s=rl[i]||'',j=s.lastIndexOf(c);if(j>=0)rl[i]=s.slice(0,j)+s.slice(j+1)}m.rl=rl}}
+        if(m.swk!==swk&&m.swk)m.lr=!m.lr}catch(e){}return r})}})(editMatch);
+  // undo toast: the point log isn't a change of its own
+  if(typeof undoLabel==='function')window.undoLabel=(function(o){return function(a,b){try{a=a||{};b=b||{};const J=x=>JSON.stringify(x||null);
+      if(J(a.sv)!==J(b.sv)&&J(a.sets)===J(b.sets))return'🏐 Serving order';if(!!a.lr!==!!b.lr&&a.swk===b.swk)return'🔄 Sides switched';
+      const s=x=>{const y={...x};delete y.rl;delete y.lr;if(J(a.sets)!==J(b.sets))delete y.sv;return y};return o.call(this,s(a),s(b))}catch(e){return o.apply(this,arguments)}}})(undoLabel);
+  // no more court Side A/B letters anywhere
+  window.sideOf=()=>'';
+  const svOf=(m,s)=>{const sv=(m.sv||{})[s];if(sv)return sv;const p=(m.sv||{})[s-1]||(m.sv||{})[s-2];return{A:p&&p.A||[0,1],B:p&&p.B||[0,1]}};
+  const SVE={};// match id → order editor open
+  function svCard(mi){const m=mi.m||{};if(mi.st==='final'||!mi.a||!mi.b||m.forfeit)return'';let t0;try{t0=tally(m)}catch(e){return''}if(t0.done)return'';
+    const s=curSet(m),sv=svOf(m,s),set=(m.sv||{})[s],id=esc(mi.id),ed=SVE[mi.id]||!set||!set.f;
+    const na=two(mi.a),nb=two(mi.b),sa=sh(mi.a),sb=sh(mi.b);
+    if(!ed){const o=[['A',0],['B',0],['A',1],['B',1]];const L=o.map(([t,j],n)=>{const nm=(t==='A'?na:nb)[(t==='A'?sv.A:sv.B)[j]];return{t,nm}});
+      const st=set.f==='A'?L:[L[1],L[0],L[3],L[2]];
+      return`<div class="svline">🏐<span class="sp"><b>Set ${s+1} serving order:</b> ${st.map(x=>esc(first(x.nm))).join(' → ')}</span><button data-act="svedit" data-id="${id}">Change</button></div>`}
+    const btn=(on,act,attrs,lab)=>`<button class="${on?'on':''}" data-act="${act}" data-id="${id}" ${attrs}>${lab}</button>`;
+    const team=(t,ns,ord)=>`<div class="q">${esc(t==='A'?sa:sb)}: who serves 1st?</div><div class="ch">${[0,1].map(k=>btn(set&&set[t]&&set[t][0]===k,'svp',`data-t="${t}" data-k="${k}"`,esc(ns[k]))).join('')}</div>`;
+    return`<div class="svc"><div class="q">🏐 Set ${s+1}: which team serves first?</div><div class="ch">${btn(set&&set.f==='A','svf','data-t="A"',esc(sa))}${btn(set&&set.f==='B','svf','data-t="B"',esc(sb))}</div>
+      ${team('A',na,sv.A)}${team('B',nb,sv.B)}
+      <div class="sm mut" style="margin-top:6px">${s===0?'Set 1: the teams decide who serves.':s===1?'Set 2: the other team decides serve or receive.':'Set 3: the teams decide again.'} Pick both teams’ 1st servers too.</div>
+      ${set&&set.f&&set.A&&set.B?`<div class="btns done"><button class="btn pri" data-act="svok" data-id="${id}">Done</button></div>`:''}</div>`}
+  const svEdit=(id,f)=>{if(!canScore()){toast('Sign in to keep score');return}editMatch(id,m=>{const s=curSet(m);m.sv=m.sv?{...m.sv}:{};const cur={...svOf(m,s),...(m.sv[s]||{})};delete cur.fx;f(cur);m.sv[s]=cur})};
+  A.svf=d=>{SVE[d.id]=1;svEdit(d.id,c=>{c.f=d.t})};
+  A.svp=d=>{SVE[d.id]=1;svEdit(d.id,c=>{const k=+d.k;c[d.t]=[k,1-k]})};
+  A.svok=d=>{delete SVE[d.id];render()};
+  A.svedit=d=>{SVE[d.id]=1;render()};
+  A.lrflip=d=>{if(!canScore())return;editMatch(d.id,m=>{m.lr=!m.lr})};
+  // "Who's serving?" fix: tap the player serving right now
+  A.svfix=d=>{const mi=findMatch(d.id);if(!mi)return;let x=document.getElementById('svfix');if(x)x.remove();x=document.createElement('div');x.id='svfix';
+    const opts=[['A',mi.a],['B',mi.b]].flatMap(([t,id])=>two(id).map((nm,k)=>`<button data-t="${t}" data-k="${k}">🏐 ${esc(nm)}</button>`)).join('');
+    x.innerHTML=`<div class="sheet"><h3 style="margin:0 0 4px">Who is serving right now?</h3><div class="sm mut">The app picks up from here.</div><div class="ch">${opts}</div><div class="btns" style="margin-top:12px"><button class="btn" id="svfx">Cancel</button></div></div>`;
+    document.body.appendChild(x);x.onclick=e=>{if(e.target===x||e.target.id==='svfx'){x.remove();return}const b=e.target.closest('button[data-t]');if(!b)return;x.remove();
+      editMatch(d.id,m=>{const s=curSet(m),sc=m.sets[s]||[0,0];const rl=Array.isArray(m.rl)?m.rl.slice():['','',''];while(rl.length<3)rl.push('');let a=0,bb=0;for(const c of rl[s]||'')c==='A'?a++:bb++;
+        if(a!==sc[0]||bb!==sc[1])rl[s]='A'.repeat(sc[0])+'B'.repeat(sc[1]);m.rl=rl;m.sv=m.sv?{...m.sv}:{};const cur={...svOf(m,s),...(m.sv[s]||{})};if(!cur.f)cur.f=b.dataset.t;cur.fx={n:rl[s].length,t:b.dataset.t,i:+b.dataset.k};m.sv[s]=cur})}};
+  // scorer screen
+  window.vScore=(function(o){return function(){let h=o.apply(this,arguments);if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);if(!mi||!/<div class="sb( flip)?( locked)?">/.test(h))return h;const m=mi.m||{};
+    // remove the old Side A/B pick, chips and swap row
+    h=h.replace(/<div class="sidepick">[\s\S]*?data-s="B">[^<]*<\/button><\/div><\/div>/,'').replace(/<div class="swrow"><button data-act="sideswap"[^>]*>[^<]*<\/button><\/div>/,'').replace(/<div class="sidechip">[^<]*<\/div>/g,'');
+    h=h.replace(/<div class="sb( flip)?( locked)?">/,(x,f,l)=>`<div class="sb${m.lr?' flip':''}${l||''}">`);
+    if(mi.st==='final')return h;
+    const s=curSet(m),sv=serverNow(m);const top=svCard(mi)+`<div class="swrow2"><button data-act="lrflip" data-id="${esc(mi.id)}">🔄 Switch sides on screen</button>${sv?` · <button data-act="svfix" data-id="${esc(mi.id)}">${sv.unk?'🏐 Who’s serving?':'Wrong server?'}</button>`:''}</div>`;
+    const mm=h.match(/<div class="sb( flip)?( locked)?">/);if(!mm)return h;const k=h.indexOf(mm[0]);h=h.slice(0,k)+top+h.slice(k);
+    // 🏐 line under each team name (only when the current set is on screen)
+    ['A','B'].forEach(sd=>{const re=new RegExp('(<div class="tp '+(sd==='A'?'a':'b')+'">)([\\s\\S]*?<div class="nm">[\\s\\S]*?</div>)');
+      const onSet=new RegExp('data-act="pt" data-id="[^"]*" data-side="'+sd+'" data-set="'+s+'"').test(h);if(!onSet||!sv||sv.unk)return;const id=sd==='A'?mi.a:mi.b;
+      const line=sv.t===sd?`<div class="srvl">🏐 ${esc(first(two(id)[sv.i]))} serving</div>`:`<div class="srvl rc">Receiving</div>`;
+      h=h.replace(re,(x,a,b)=>(sv.t===sd?a.replace('">','" data-srv="1">'):a)+b+line)});
+    return h.replace(/<div class="tp (a|b)" data-srv="1">/,'<div class="tp $1 srvon">')}})(vScore);
+  // score overlay preview inside the app (if any) uses the same overlay code
+  ovWrap();
+  try{bump();render()}catch(e){}}
+ go()})();
