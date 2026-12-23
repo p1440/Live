@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live small updates. Loaded after the main app (index.html).
 // Dec 15: public match screen - scoreboard (Sets 1-3) above the score; live links and jersey notes under each score box;
 // player names one per line; no live/jersey in pool standings.
