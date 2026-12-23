@@ -5,7 +5,7 @@
 //     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
 //     🏐 shows next to the server on the scorer screen and the score overlay. "Who's serving?" fixes it if it gets out of step.
 //  Sides: no more Side A/B pick. Switch-sides reminders stay; "Switched ✓" or 🔄 flips the two score boxes on the scorer's screen.
-//  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter).
+//  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter, no "your team" dot).
 (function(){if(window.__p7)return;window.__p7=1;
  const ready=()=>typeof tally==='function'&&typeof pnames==='function'&&typeof esc==='function';
  const curSet=m=>{try{return Math.min(tally(m).cur,2)}catch(e){return 0}};
@@ -29,6 +29,8 @@
        const w=document.createElement('div');w.innerHTML=h;const L=w.querySelectorAll('.ovn');if(L.length<2)return h;
        ['A','B'].forEach((sd,n)=>{const id=sd==='A'?mi.a:mi.b;L[n].innerHTML=two(id).map((nm,k)=>(sv&&!sv.unk&&sv.t===sd&&sv.i===k?'🏐 ':'')+esc(jLast(nm))).join('<span class="ovsl">/</span>')});
        return w.innerHTML}catch(e){return h}}})(ovHTML);
+   // no "your team" dot (Dec 23): the 🏐 is the only marker next to a name
+   try{const x=document.createElement('style');x.textContent='#ovl .ovr.me .ovn:before{display:none!important;content:none!important}';document.head.appendChild(x)}catch(e){}
    try{const el=document.getElementById('ovl');if(el)el.dataset.h=''}catch(e){}return true}
  if(window.OV){let n=0;const t=()=>{if(!ovWrap()&&++n<100)setTimeout(t,100)};t();return}
 
