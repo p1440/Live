@@ -5,6 +5,7 @@
 //     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
 //     🏐 shows next to the server on the scorer screen, the public score page and the score overlay. "Who's serving?" fixes it if it gets out of step.
 //  Sides: no more Side A/B pick. Switch-sides reminders stay; "Switched ✓" or 🔄 flips the two score boxes on the scorer's screen.
+//  🔴 Live Matches: home box (above Site Map) + a page listing every live match; tap → its scoreboard, Player IDs and 🎥 links.
 //  Player ID editor: color pickers say Top color / Bottom color.
 //  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter, no "your team" dot).
 (function(){if(window.__p7)return;window.__p7=1;
@@ -151,6 +152,29 @@
   window.vScorePublic=(function(o){return function(mi){let h=o.apply(this,arguments);try{if(!mi||mi.st==='final')return h;const sv=serverNow(mi.m);if(!sv||sv.unk)return h;
       ['A','B'].forEach(sd=>{const id=sd==='A'?mi.a:mi.b;const re=new RegExp('(<div class="pubt '+(sd==='A'?'a':'b')+'"><div class="nm">[\\s\\S]*?</div>)');
         h=h.replace(re,'$1'+(sv.t===sd?`<div class="srvl">🏐 ${esc(first(two(id)[sv.i]))} serving</div>`:'<div class="srvl rc">Receiving</div>'))})}catch(e){}return h}})(vScorePublic);
+  // ---------- 🔴 Live Matches (Dec 23): a home box + one page with every match being played now ----------
+  //  Tap a match → its score page (scoreboard, Player ID notes, 🎥 links). Built for college coaches and fans.
+  {const st=document.createElement('style');st.textContent='.lvbox{border:2px solid #e0242f!important}.lvbox .i{position:relative}.lvdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e0242f;margin-right:6px;vertical-align:1px;animation:lvp 1.4s infinite}@keyframes lvp{0%{box-shadow:0 0 0 0 rgba(224,36,47,.6)}70%{box-shadow:0 0 0 10px rgba(224,36,47,0)}100%{box-shadow:0 0 0 0 rgba(224,36,47,0)}}'+
+   '.lvr{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;color:inherit;font:inherit}.lvr .hd{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mut);font-weight:700;margin-bottom:4px}.lvr .hd .sp{flex:1}.lvr .tm{display:flex;align-items:center;gap:8px;padding:3px 0}.lvr .tm .n{flex:1;font-weight:700;font-size:14.5px;line-height:1.25}.lvr .tm .sc{font-size:22px;font-weight:900;color:var(--deep);min-width:34px;text-align:right}.lvr .tm .sv{font-size:12.5px;color:#0a6e72;font-weight:800}.lvr .cam{font-size:12px;background:#fde8ec;color:#b4234a;border-radius:99px;padding:1px 7px;margin-left:4px;font-weight:700}.lvf{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.lvf button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-weight:700;font-size:13px}.lvf button.on{background:var(--deep);border-color:var(--deep);color:#fff}';document.head.appendChild(st)}
+  const liveList=()=>allMatches().filter(mi=>mi.st==='live'&&mi.a&&mi.b).sort((a,b)=>(divs().indexOf(a.p.div)-divs().indexOf(b.p.div))||(a.court-b.court));
+  const hasCam=id=>{try{return pinfo(id).some(p=>p&&p.stream)}catch(e){return false}};
+  function lvRow(mi){const m=mi.m||{};const t=tally(m),cur=Math.min(t.cur,2),s=(m.sets||[])[cur]||[0,0],sv=serverNow(m);let clash={};try{clash=jClash([mi.a,mi.b])}catch(e){}
+    const team=(sd,id)=>{const ns=two(id);const nm=ns.map((n,k)=>{let d='';try{d=jDot(id,k,clash)}catch(e){}return esc(n)+d}).join(' / ');
+      const won=sd==='A'?t.A:t.B;return`<div class="tm"><div class="n">${nm}${hasCam(id)?'<span class="cam">🎥</span>':''}${sv&&!sv.unk&&sv.t===sd?`<div class="sv">🏐 ${esc(first(ns[sv.i]))} serving</div>`:''}</div><div class="sc">${s[sd==='A'?0:1]||0}</div></div>`};
+    const lab=isBr(mi.p)?esc(mi.p.name)+' · '+esc(mi.d.lab):esc(mi.p.name);
+    return`<button class="lvr" data-act="open" data-id="${esc(mi.id)}"><div class="hd"><span class="lvdot"></span><span>Ct ${mi.court}</span><span class="sp">· ${lab}</span><span>Set ${cur+1}${t.A||t.B?` · sets ${t.A}-${t.B}`:''}</span></div>${team('A',mi.a)}${team('B',mi.b)}</button>`}
+  function vLive(){const all=liveList();const D=divs().filter(d=>all.some(mi=>mi.p.div===d));const f=S.lvdiv&&D.includes(S.lvdiv)?S.lvdiv:'';const L=f?all.filter(mi=>mi.p.div===f):all;
+    let h=`<div class="mapbar"><button class="btn" data-act="go" data-v="home">‹ Back</button><h2><span class="lvdot"></span>Live Matches</h2></div>`;
+    h+=`<div class="sm mut" style="margin:-4px 2px 10px">Tap a match for the scoreboard, each player’s ID notes and their 🎥 live video.</div>`;
+    if(D.length>1)h+=`<div class="lvf"><button class="${f?'':'on'}" data-act="lvdiv" data-v="">All ${all.length}</button>${D.map(d=>`<button class="${f===d?'on':''}" data-act="lvdiv" data-v="${esc(d)}">${esc(d)} ${all.filter(mi=>mi.p.div===d).length}</button>`).join('')}</div>`;
+    if(!L.length)h+='<div class="card empty"><b>No matches are live right now.</b><div class="sm mut" style="margin-top:4px">This page fills in as soon as a scorer starts a match.</div></div>';
+    return h+L.map(lvRow).join('')}
+  A.lvdiv=d=>{S.lvdiv=d.v||'';render()};
+  window.vHome=(function(o){return function(){if(S.view==='live')return vLive();let h=o.apply(this,arguments);if(S.div!=null&&divs().includes(S.div))return h;
+    const n=liveList().length;const box=`<button class="cmhome${n?' lvbox':''}" data-act="go" data-v="live"><span class="i">${n?'🔴':'⚪'}</span><span class="sp"><div class="t">Live Matches${n?' ('+n+')':''}</div><div class="s">${n?'Watch scores, Player IDs and live video now':'None live right now. Check back when play starts.'}</div></span><span class="mut" style="font-size:22px">›</span></button>`;
+    const m=h.match(/<button class="cmhome" data-act="go" data-v="map"/);if(m){const j=h.indexOf(m[0]);return h.slice(0,j)+box+h.slice(j)}
+    const i=h.indexOf('<div class="hero">');return i<0?box+h:h.slice(0,i)+box+h.slice(i)}})(vHome);
+
   // Player ID editor (Dec 23): color pickers read "Top color" and "Bottom color"
   window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);try{const md=S.modal;if(md&&md.t==='tinfo'){const el=document.getElementById('modal');
       el.querySelectorAll('label.f').forEach(l=>{const tx=l.textContent||'';if(/^👕 Tank color/.test(tx))l.innerHTML='👕 Top color <span class="mut sm">(shows as a dot by your name on the live score)</span>';else if(/^2nd color/.test(tx))l.innerHTML='🩳 Bottom color <span class="mut sm">(optional)</span>'})}}catch(e){}return r}})(renderModal0);
