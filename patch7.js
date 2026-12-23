@@ -5,6 +5,7 @@
 //     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
 //     🏐 shows next to the server on the scorer screen, the public score page and the score overlay. "Who's serving?" fixes it if it gets out of step.
 //  Sides: no more Side A/B pick. Switch-sides reminders stay; "Switched ✓" or 🔄 flips the two score boxes on the scorer's screen.
+//  Player ID editor: color pickers say Top color / Bottom color.
 //  Overlay: last names only, 🏐 before the server (no jersey color dots, no side letter, no "your team" dot).
 (function(){if(window.__p7)return;window.__p7=1;
  const ready=()=>typeof tally==='function'&&typeof pnames==='function'&&typeof esc==='function';
@@ -150,6 +151,9 @@
   window.vScorePublic=(function(o){return function(mi){let h=o.apply(this,arguments);try{if(!mi||mi.st==='final')return h;const sv=serverNow(mi.m);if(!sv||sv.unk)return h;
       ['A','B'].forEach(sd=>{const id=sd==='A'?mi.a:mi.b;const re=new RegExp('(<div class="pubt '+(sd==='A'?'a':'b')+'"><div class="nm">[\\s\\S]*?</div>)');
         h=h.replace(re,'$1'+(sv.t===sd?`<div class="srvl">🏐 ${esc(first(two(id)[sv.i]))} serving</div>`:'<div class="srvl rc">Receiving</div>'))})}catch(e){}return h}})(vScorePublic);
+  // Player ID editor (Dec 23): color pickers read "Top color" and "Bottom color"
+  window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);try{const md=S.modal;if(md&&md.t==='tinfo'){const el=document.getElementById('modal');
+      el.querySelectorAll('label.f').forEach(l=>{const tx=l.textContent||'';if(/^👕 Tank color/.test(tx))l.innerHTML='👕 Top color <span class="mut sm">(shows as a dot by your name on the live score)</span>';else if(/^2nd color/.test(tx))l.innerHTML='🩳 Bottom color <span class="mut sm">(optional)</span>'})}}catch(e){}return r}})(renderModal0);
   // score overlay preview inside the app (if any) uses the same overlay code
   ovWrap();
   try{bump();render()}catch(e){}}
