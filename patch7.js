@@ -1,6 +1,6 @@
 // © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch7.js (Dec 23). Loaded by patch5.js; loads patch8.js (events).
-//  📣 Tournament Director Announcements: card under Site Map on the home page. Admins post, edit and delete; the poster's name shows.
+//  📣 Announcements: card under Site Map on the home page. Admins post, edit and delete; the poster's name shows.
 //     Urgent notes also show as a red banner on every page (each phone can close it). Saved on the server one note at a time (note_op).
 //  🏐 Serving order: at the start of each set the scorer picks who serves first and each team's 1st/2nd server.
 //     Serving team wins the point → same server. Loses → the other team's next server (A1 → B1 → A2 → B2 → A1…).
@@ -49,7 +49,7 @@
    '.srvl{margin:6px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px;font-size:15px;font-weight:800;color:#0a6e72}.srvl.rc{font-weight:600;color:var(--mut);font-size:13.5px}.tp.srvon{box-shadow:inset 0 0 0 3px #14a3a8;border-radius:14px}.swrow2{text-align:center;margin:0 0 8px}#svfix{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}#svfix .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px}#svfix .ch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#svfix .ch button{border:1.5px solid #14a3a8;background:#fff;border-radius:10px;padding:11px 6px;font-weight:700;font-size:15px}';
   document.head.appendChild(st);
 
-  // ===================== 📣 Tournament Director Announcements =====================
+  // ===================== 📣 Announcements =====================
   const notes=()=>Array.isArray(C().notes)?C().notes:[];
   const ago=t=>{try{return fmt(t)}catch(e){return''}};
   const TD={open:false,edit:null,busy:false,all:false};
@@ -59,7 +59,7 @@
      <label class="u"><input type="checkbox" id="td_urg" ${n&&n.urgent?'checked':''}> ⚠️ Urgent: also show a red banner on every page</label>
      <div class="btns"><button class="btn pri" data-act="tdsave" data-id="${n?esc(n.id):''}">${n?'Save':'Post'}</button><button class="btn" data-act="tdcancel">Cancel</button></div></div>`}
   function tdCard(){const N=notes(),adm=isAdmin();if(!N.length&&!adm)return'';const show=TD.all?N:N.slice(0,3);
-    let h=`<div class="card tdn"><h2>📣 Tournament Director Announcements<span class="sp"></span>${adm&&!TD.open&&!TD.edit?'<button class="btn pri" data-act="tdnew" style="font-size:13px;padding:5px 10px">+ New</button>':''}</h2>`;
+    let h=`<div class="card tdn"><h2>📣 Announcements<span class="sp"></span>${adm&&!TD.open&&!TD.edit?'<button class="btn pri" data-act="tdnew" style="font-size:13px;padding:5px 10px">+ New</button>':''}</h2>`;
     if(adm&&TD.open)h+=tdForm(null);
     if(!N.length&&!TD.open)h+='<div class="sm mut">No announcements yet. Post delays, weather or schedule changes here. Everyone sees them on the home page.</div>';
     h+=show.map(n=>TD.edit===n.id?`<div class="nt">${tdForm(n)}</div>`:`<div class="nt"><div class="tx">${n.urgent?'<span class="urg">URGENT</span>':''}${esc(n.txt)}</div><div class="by"><b>${esc(n.by)}</b> · ${ago(n.at)}${n.edited?' · edited':''}</div>${adm?`<div style="margin-top:4px"><button class="nb" data-act="tdedit" data-id="${esc(n.id)}">Edit</button><button class="nb" data-act="tddel" data-id="${esc(n.id)}" style="color:#b42318">Delete</button></div>`:''}</div>`).join('');
