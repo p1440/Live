@@ -1,3 +1,4 @@
+// © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch6.js (Dec 21). Loaded by patch5.js; waits until patch5 is ready.
 //  Sign In page and 👤 team picker: type the athlete's name to find the team (no long list to scroll).
 //  Signed-in search: finished teams open their Team Page; team name on a live/next row opens the Team Page.
