@@ -9,6 +9,7 @@
 //     optional exhibition match is added to the schedule with the opponent left open for an admin to pick (Switch opponent). It changes nothing.
 //   • 🧪 Test on a copy: does all of the above on a hidden draft (Setup → Events) and opens it, with 🎲 Play next round to fill sample scores.
 //   • Reinstate on the Team Page puts every pool back exactly as it was.
+//  What's next (pool cards and the Team Page): each place shows its projected first match: playoff round, ~time, court and opponent.
 (function(){if(window.__p12||window.OV)return;window.__p12=1;let tries=0;
  function go(){if(!(window.__p11&&typeof A!=='undefined'&&typeof A.withdraw==='function'&&typeof wdPlan==='function'&&typeof consDefs==='function'&&typeof DEF!=='undefined')){if(++tries<300)setTimeout(go,150);return}
   const clone=x=>JSON.parse(JSON.stringify(x));
@@ -97,6 +98,24 @@
         <div class="btns"><button class="btn pri" data-act="wdrebuild" data-id="${esc(md.id)}">Withdraw + rebuild</button>${window.superView&&superView()?`<button class="btn" data-act="wdtest" data-id="${esc(md.id)}">🧪 Test on a copy</button>`:''}</div>
         <div class="sm mut" style="margin-top:6px">Or use Withdraw team below to keep every pool as it is (their matches become forfeit wins).</div>`;
       const legend=sh.querySelector('.legend');sh.insertBefore(box,legend||sh.querySelector('.btns'))}catch(e){}return r}})(renderModal0);
+
+  // ---------- What's next (Dec 24): each place shows its projected first match: round, time, court, opponent ----------
+  const whenT=t=>{if(!t)return'time TBD';const d=new Date(t);return(new Date().toDateString()===d.toDateString()?'':d.toLocaleDateString([],{weekday:'short'})+' ')+fmt(t)};
+  function proj(q,i){try{const D=defs(q);const d=D.find(x=>[x.a,x.b].some(r=>r&&r.s===i));if(!d)return'';const mi=allMatches().find(m=>m.p.id===q.id&&m.n===d.n);if(!mi)return'';
+    const t=(estimates()[mi.id])||(schedTimes()[mi.id]);const o=(d.a&&d.a.s===i)?d.b:d.a;let opp='';try{opp=refLabel(q,o)}catch(e){}
+    const rnd=isBr(q)?d.lab:'first match';return` · ${esc(rnd)} ~${whenT(t)} · Ct ${mi.court}${opp?' vs '+esc(opp):''}`}catch(e){return''}}
+  window.whatsNext=function(p){const n=psize(p);const st=standings(p);let h='';
+    for(let pl=1;pl<=n;pl++){let txt='';const team=st.complete?(st.rows[pl-1]||{}).id:null;if(p.format==='two'&&pl>2)break;
+      P().forEach(q=>(q.slots||[]).forEach((s,i)=>{if(s&&s.p===p.id&&+s.place===pl)txt=`<b>${esc(q.name)}</b>${isBr(q)?' seed '+(i+1):' (as #'+(i+1)+')'}${proj(q,i)||' · '+courtsLabel(q)}`}));
+      if(!txt)P().forEach(q=>(q.slots||[]).forEach(s=>{if(s&&s.rank&&(s.pools||[]).includes(p.id)&&+(s.place||2)===pl)txt='2nd-place standings: top 3 → Gold, rest → Silver'}));
+      if(!txt)txt=esc((p.notes||{})[pl]||'—');
+      h+=`<div class="l"><b>${ord(pl)}</b>${team?` (${esc(tname(team))})`:''} → ${txt}</div>`}
+    return`<div class="next"><div class="t">What’s next</div>${h}<div class="sm mut" style="margin-top:4px">Times and courts are projected and move with the schedule.</div></div>`};
+  // Team Page: the "<pool> finish" line gets the same projections, one place per line
+  window.vTeam=(function(o){return function(){let h=o.apply(this,arguments);try{const id=S.team;const p=typeof teamPool==='function'?teamPool(id):null;if(!p||isBr(p)||standings(p).complete)return h;
+      const re=/(<b>[^<]*finish<\/b><br><span class="sm">)([\s\S]*?)(<\/span>)/;if(!re.test(h))return h;const L=[];const n=p.format==='two'?2:psize(p);
+      for(let pl=1;pl<=n;pl++){let to='';P().forEach(q=>(q.slots||[]).forEach((s2,i)=>{if(s2&&s2.p===p.id&&+s2.place===pl)to=(isBr(q)?esc(shortName(q).replace(/\s*\(.*\)/,''))+' seed '+(i+1):esc(shortName(q))+' #'+(i+1))+proj(q,i);if(s2&&s2.rank&&(s2.pools||[]).includes(p.id)&&+(s2.place||2)===pl)to='2nd-place standings (top 3 Gold)'}));if(to)L.push(`<b>${ord(pl)}</b> → ${to}`)}
+      if(L.length)h=h.replace(re,(x,a,b,c)=>a+L.join('<br>')+c)}catch(e){}return h}})(vTeam);
   // ---------- 🧪 test copies: 🎲 play the next round with sample scores (in memory only) ----------
   A.simnext=()=>{const M=window.EVMODE;if(!M||M.kind!=='draft')return;let n=0;const t0=Date.now();
     const L=allMatches().filter(mi=>mi.a&&mi.b&&mi.st!=='final'&&!(mi.d&&mi.d.ex));
