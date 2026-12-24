@@ -4,7 +4,7 @@
 //     ＋ Add players to a roster (kept on the server, follows them from event to event).
 //     My roster dashboard: playing now and up next (time and court), each match's three set scores (tap → box score),
 //     then Completed matches with the most recently finished first. Players not at this event are listed at the bottom.
-//  Dec 23: old "Coach" sign-in choice removed. Super admin: Club view in the view switch; Insights → 📋 Club Coaches (contacts and rosters).
+//  Dec 23: old "Coach" sign-in choice removed. Super admin: Club view in the view switch; 📋 Club Coaches page (super admin only, like College Coaches): search, rosters, call or email.
 //  College and Club Coaches never see badges (team badges, All-Tournament nominations). Phones and emails stay admin-only.
 (function(){if(window.__p10||window.OV)return;window.__p10=1;let tries=0;
  function go(){if(!(window.__p7&&typeof window.isCoach==='function'&&typeof A!=='undefined'&&typeof allMatches==='function'&&typeof pinfo==='function'&&typeof vTeam==='function'&&typeof vScorePublic==='function')){if(++tries<300)setTimeout(go,150);return}
@@ -111,14 +111,28 @@
   A.sview=(function(o){return function(d){if(d&&d.v==='club'){lss('p1440coview',null);lss('p1440clview','1');const r=o.call(this,{v:'public'});lss('p1440clview','1');S.view='roster';S.div=null;renderNav();render();toast('📋 Viewing as a Club Coach');return r}lss('p1440clview',null);return o.apply(this,arguments)}})(A.sview);
   window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);try{const sg=document.querySelector('#vsw .vseg');if(sg){let b=sg.querySelector('[data-v="club"]');if(!b){b=document.createElement('button');b.dataset.act='sview';b.dataset.v='club';b.textContent='Club';const col=sg.querySelector('[data-v="college"]');if(col)sg.insertBefore(b,col);else sg.appendChild(b)}
       const on=clView();b.className=on?'on':'';if(on){sg.querySelectorAll('button').forEach(x=>{if(x!==b)x.className=''})}}}catch(e){}return r}})(renderNav);
-  // ---------- Insights → 📋 Club Coaches (super admin only) ----------
-  let CI=undefined;async function loadCI(){CI=null;const d=await rpc2('club_insights',{p_code:adminCode()});CI=d||{err:1};if(S.view==='insights')render()}
+  // ---------- 📋 Club Coaches page (super admin only), like the College Coaches page: search, roster, call or email ----------
+  let CI=undefined,CQ='';async function loadCI(){CI=null;const d=await rpc2('club_insights',{p_code:adminCode()});CI=d||{err:1};if(S.view==='clubcoaches')render()}
   A.clref=()=>{loadCI();render()};
-  window.vInsights=(function(o){return function(){const h=o.apply(this,arguments);if(!(window.superView&&superView()))return h;if(CI===undefined)loadCI();
+  if(typeof VIEWS!=='undefined'&&!VIEWS.some(v=>v[0]==='clubcoaches')){const i=VIEWS.findIndex(v=>v[0]==='coaches');VIEWS.splice(i>=0?i+1:VIEWS.length,0,['clubcoaches','Club Coaches',1])}
+  window.renderNav=(function(o){return function(){const r=o.apply(this,arguments);try{if(!(window.superView&&superView())){const t=document.querySelector('#nav button[data-v="clubcoaches"]');if(t)t.remove()}}catch(e){}return r}})(renderNav);
+  function rosterLine(n){const t=teamOf(n);if(!t)return`<div class="sm" style="padding:2px 0">${esc(n)} <span class="mut">· not at this event</span></div>`;
+    let st='';try{const M=allMatches().filter(mi=>mi.a===t.id||mi.b===t.id);const lv=M.find(mi=>mi.st==='live');const up=M.filter(mi=>mi.st==='up').map(mi=>({mi,t:T0(mi)})).sort((a,b)=>(a.t||9e15)-(b.t||9e15))[0];
+      st=lv?`🔴 Live · Ct ${lv.court}`:up?`Next ${when(up.t)} · Ct ${up.mi.court}`:'Done'}catch(e){}
+    return`<div class="sm" style="padding:2px 0"><a href="#" data-act="team" data-id="${esc(t.id)}" style="font-weight:700;color:var(--deep)">${esc(n)}</a> <span class="mut">· ${esc(t.div||'')} · ${st}</span></div>`}
+  const clRows=()=>{const K=(CI&&CI.coaches)||[];const w=CQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const L=K.filter(x=>{const t=(x.name+' '+x.club+' '+(x.roster||[]).join(' ')).toLowerCase();return w.every(z=>t.includes(z))});
     const f=x=>{try{return new Date(x).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
-    let c='<div class="card"><h2>📋 Club Coaches</h2>';if(!CI)c+='<div class="sm mut">Loading…</div>';else if(CI.err)c+='<div class="sm mut">Couldn’t load. <button class="nb" data-act="clref">Try again</button></div>';
-    else{const K=CI.coaches||[];c+=`<div class="sm mut" style="margin-bottom:8px">${K.length} Club Coach${K.length===1?'':'es'} · ${[...new Set(K.map(x=>String(x.club).toLowerCase()))].length} clubs · ${[...new Set(K.flatMap(x=>x.roster||[]).map(n=>String(n).toLowerCase()))].length} players on rosters <button class="nb" data-act="clref" style="margin-left:8px">Refresh</button></div>`;
-      c+=K.length?K.map(x=>{const ph=String(x.phone||'').replace(/[^\d+]/g,'');const R=x.roster||[];return`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(x.name)}</b>${x.manual?' <span class="sm mut">(added by you)</span>':''}<div class="sm">${esc(x.club)}</div><div class="sm mut">${R.length} on roster${x.manual?'':' · last seen '+f(x.last)}</div>${R.length?`<div class="sm" style="margin-top:2px">${esc(R.slice(0,12).join(', '))}${R.length>12?' …':''}</div>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${ph?`<a class="btn" style="font-size:13px;padding:5px 10px" href="tel:${esc(ph)}">📞 ${esc(x.phone)}</a>`:''}<a class="btn" style="font-size:13px;padding:5px 10px" href="mailto:${esc(x.email)}">✉️ Email</a></div></div>`}).join(''):'<div class="sm mut">No Club Coaches yet. They sign in with Sign in → Club Coach.</div>'}
-    c+='</div>';const k=h.indexOf('<div class="card"><h2>🎓 College Coaches</h2>');return k<0?h+c:h.slice(0,k)+c+h.slice(k)}})(vInsights);
+    if(!K.length)return'<div class="card empty"><b>No Club Coaches yet.</b><div class="sm mut" style="margin-top:4px">They sign in with Sign in → Club Coach. No code needed.</div></div>';
+    if(!L.length)return'<div class="card empty">No Club Coach matches that search.</div>';
+    return`<div class="sm mut" style="margin:0 2px 8px">${L.length} of ${K.length} · ${[...new Set(K.map(x=>String(x.club).toLowerCase()))].length} clubs · ${[...new Set(K.flatMap(x=>x.roster||[]).map(n=>String(n).toLowerCase()))].length} players on rosters</div>`+L.map(x=>{const ph=String(x.phone||'').replace(/[^\d+]/g,'');const R=x.roster||[];
+      return`<div class="card cok"><b style="font-size:16px">${esc(x.name)}</b>${x.manual?' <span class="sm mut">(added by you)</span>':''}<div class="sm">${esc(x.club)}</div><div class="sm mut" style="margin-top:4px">${R.length} on roster${x.manual?'':' · last seen '+f(x.last)}</div>
+        ${R.length?`<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><div class="sm" style="font-weight:800;margin-bottom:2px">📋 Roster</div>${R.map(rosterLine).join('')}</div>`:''}
+        <div class="ct">${ph?`<a class="btn" href="tel:${esc(ph)}">📞 ${esc(x.phone)}</a>`:''}<a class="btn" href="mailto:${esc(x.email)}">✉️ Email</a></div></div>`}).join('')};
+  function vClubCoaches(){if(!(window.superView&&superView()))return'<div class="card mut">Super admin only.</div>';if(CI===undefined)loadCI();
+    return`<div class="mapbar"><h2>📋 Club Coaches</h2><span class="sp"></span><button class="btn" data-act="clref">Refresh</button></div>`+(!CI?'<div class="sm mut">Loading…</div>':CI.err?'<div class="card">Couldn’t load. Tap Refresh to try again.</div>':`<input type="search" class="cof" id="clcq" placeholder="Find a Club Coach by name, club or player" autocomplete="off" value="${esc(CQ)}"><div id="clclist">${clRows()}</div>`)}
+  document.addEventListener('input',e=>{if(e.target&&e.target.id==='clcq'){CQ=e.target.value;const l=document.getElementById('clclist');if(l)l.innerHTML=clRows()}});
+  window.vHome=(function(o){return function(){return S.view==='clubcoaches'?vClubCoaches():o.apply(this,arguments)}})(vHome);
+  A.go=(function(o){return function(d){if(d&&d.v==='clubcoaches')loadCI();return o.apply(this,arguments)}})(A.go);
   try{bump();renderNav();render()}catch(e){}}
  go()})();
