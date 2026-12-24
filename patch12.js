@@ -1,6 +1,6 @@
 // © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch12.js (Dec 24). Loaded by patch11.js.
-//  Team drops before Round 1 starts: "Withdraw + rebuild" (admin, on the withdraw sheet of a Team Page).
+//  Team drops before Round 1 starts: "Withdraw + rebuild" (super admin, on the withdraw sheet of a Team Page).
 //   • Round 1: that pool becomes a 3-team round robin (times on that court move up by themselves).
 //   • 18U/16U Round 2: the three 4th-place pools of 3 become two modified pools of 4 (one court each, 4 slots); the third pool is removed.
 //   • 14U Round 2: the 4th-place pool becomes a 2-team pool (one match).
@@ -97,6 +97,12 @@
     rec.rebuild.pools.forEach(sp=>{const i=P.findIndex(p=>p.id===sp.id);if(i>=0)P[i]=clone(sp)});
     if(rec.pool){const q=P.find(x=>x.id===rec.pool.id);if(q){q.format=rec.pool.format;q.slots=rec.pool.slots;delete q.ghost}}
     c.wd=c.wd.filter(x=>x.id!==d.id);saveCfg(c);toast(tname(d.id)+' reinstated. Every pool is back the way it was.')}})(A.reinstate);
+  // ---------- withdraw is super admin only (Dec 24, Allen: until the Round 2 and playoff rules are settled) ----------
+  //  Admins see no Withdraw / Reinstate buttons, and the actions refuse if they are reached any other way. Late team, forfeit and injury buttons on a match are unchanged.
+  {const okWd=()=>!!(window.superView&&superView());
+   ['wdmodal','withdraw','wdrebuild','reinstate'].forEach(k=>{A[k]=(function(o){return function(){if(!okWd()){S.modal=null;renderModal();toast('Only the super admin can withdraw a team. Ask the Tour Director.');return}return o.apply(this,arguments)}})(A[k])});
+   window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);if(okWd())return h;
+     return h.replace(/<div class="card"><h2>Injury or no-show<\/h2><div class="legend"[^>]*>[^<]*<\/div><button class="btn warn" data-act="wdmodal"[^>]*>[^<]*<\/button><\/div>/,'').replace(/<div class="btns"><button class="btn" data-act="reinstate"[^>]*>[^<]*<\/button><\/div>/,'')}})(vTeam)}
   // withdraw sheet: add the rebuild + test buttons when the team's Round 1 pool hasn't started
   window.renderModal0=(function(o){return function(){const r=o.apply(this,arguments);try{const md=S.modal;if(!md||md.t!=='withdraw')return r;const el=document.getElementById('modal');const sh=el&&el.querySelector('.sheet');if(!sh||sh.querySelector('#wdrb'))return r;
       const b=build(md.id);if(!b.ok)return r;const box=document.createElement('div');box.id='wdrb';box.style.cssText='margin:4px 0 12px;padding:10px 12px;border:2px solid #14a3a8;border-radius:12px;background:#e8f7f8';
