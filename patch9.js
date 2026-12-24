@@ -5,7 +5,7 @@
 (function(){if(window.__p9||window.OV)return;window.__p9=1;
  let tries=0;
  function go(){if(!(window.__p7&&typeof window.superView==='function'&&typeof vInsights==='function'&&typeof allMatches==='function'&&typeof pinfo==='function')){if(++tries<300)setTimeout(go,150);return}
-  const COACH_BASE=80;
+  const COACH_BASE=80,CLUB_BASE=16;
   const st=document.createElement('style');st.textContent=
    '.scd h3{margin:14px 0 6px;font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:var(--mut)}.scd h3:first-of-type{margin-top:4px}'+
    '.scr{padding:7px 0;border-top:1px solid var(--line)}.scr .l{display:flex;gap:8px;align-items:baseline}.scr .n{flex:1;font-weight:700;font-size:14.5px}.scr .v{font-weight:900;font-size:18px;color:var(--deep)}.scr .o{font-size:12.5px;color:var(--mut);margin-top:1px}'+
@@ -48,6 +48,7 @@
       h+=row('Coaches signed in',c.n||0,COACH_BASE,30,`${c.schools||0} schools`);
       h+=row('⭐ Athletes saved',cs.athletes||0,L.players,null,`${cs.n||0} saves in all`);
       h+=row('🎥 clicks by coaches',d.ccams||0,0,null);
+      {const k=d.clubs||{};h+='<h3>Club Coaches</h3>';h+=row('Club Coaches signed in',k.n||0,CLUB_BASE,50,`${k.clubs||0} clubs`);h+=row('Players on club rosters',k.roster||0,L.players,null)}
       if((d.topsaved||[]).length)h+=`<div class="sm" style="margin-top:4px"><b>Most saved:</b> ${d.topsaved.map(x=>esc2(x.name)+' ('+x.n+')').join(' · ')}</div>`;
       h+='<h3>Event day</h3>';
       h+=row('Matches scored in the app',L.fin,L.matches,90,L.live?`${L.live} live now`:'');
