@@ -9,6 +9,7 @@
 //     optional exhibition match is added to the schedule with the opponent left open for an admin to pick (Switch opponent). It changes nothing.
 //   • 🧪 Test on a copy: does all of the above on a hidden draft (Setup → Events) and opens it, with 🎲 Play next round to fill sample scores.
 //   • Reinstate on the Team Page puts every pool back exactly as it was.
+//  Per-match work overrides: a consolation pool's wk = {matchNo: workRef} replaces the automatic work team (used for the 18U Day 2 plan).
 //  What's next (pool cards and the Team Page): each place shows its projected first match: playoff round, ~time, court and opponent.
 (function(){if(window.__p12||window.OV)return;window.__p12=1;let tries=0;
  function go(){if(!(window.__p11&&typeof A!=='undefined'&&typeof A.withdraw==='function'&&typeof wdPlan==='function'&&typeof consDefs==='function'&&typeof DEF!=='undefined')){if(++tries<300)setTimeout(go,150);return}
@@ -33,6 +34,10 @@
     if(feedOf(p).length%2===0||!L.length)return memo[k]=L;const last=L[L.length-1];const m=L.length;const x=(p.sched||{})[m+1];
     const ex={n:m+1,lab:'Consolation bye · exhibition',a:{cp:m,side:0},b:{cp:m,side:1},wk:null,court:x&&x.c!=null?+x.c:last.court,stage:x&&x.sl!=null?x.sl+1:(last.stage||0)+1,br:'c',after:(last.after||[]).slice(),ex:true};
     return memo[k]=L.concat([ex])}})(consDefs);
+
+  // ---------- per-match work overrides (Dec 24): pool.wk = {matchNo: workRef} (e.g. 18U consolations work the closest court) ----------
+  window.consDefs=(function(o){return function(p){const L=o.apply(this,arguments);if(!p||!p.wk)return L;
+    L.forEach(d=>{const w=p.wk[d.n];if(!w)return;d.wk=JSON.parse(JSON.stringify(w));if(w.pl&&(w.l||w.w)){const id=mid(pool(w.pl),w.l||w.w);d.after=(d.after||[]).slice();if(!d.after.includes(id))d.after.push(id)}});return L}})(consDefs);
   // exhibition row: say what it is
   const exNote=mi=>mi&&mi.d&&mi.d.ex;
   window.vScorePublic=(function(o){return function(mi){const h=o.apply(this,arguments);if(!exNote(mi))return h;return`<div class="card" style="border:2px solid #f0b429;background:#fffaf0"><b>Exhibition</b><div class="sm">${esc(mi.aL||'The top seed')} has a consolation bye and keeps the consolation winner’s finish. This match is optional and doesn’t change any place.${isAdmin()?' Admin: pick the opponent with Switch opponent.':''}</div></div>`+h}})(vScorePublic);
