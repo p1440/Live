@@ -60,3 +60,4 @@
     if(SC.d===undefined||(Date.now()-SC.at>60000&&!SC.busy))load();return card()+h}})(vInsights);
   try{if(S.view==='insights')render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p10load)return;window.__p10load=1;var s=document.createElement('script');s.src='patch10.js?v='+Date.now();document.body.appendChild(s)})();
