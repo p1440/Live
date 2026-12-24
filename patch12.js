@@ -167,3 +167,4 @@
       else if(b)b.remove()}catch(e){}return r}})(render);
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p13load||window.OV)return;window.__p13load=1;var s=document.createElement('script');s.src='patch13.js?v='+Date.now();document.body.appendChild(s)})();
