@@ -10,6 +10,7 @@
 //   • 🧪 Test on a copy: does all of the above on a hidden draft (Setup → Events) and opens it, with 🎲 Play next round to fill sample scores.
 //   • Reinstate on the Team Page puts every pool back exactly as it was.
 //  Per-match work overrides: a consolation pool's wk = {matchNo: workRef} replaces the automatic work team (used for the 18U Day 2 plan).
+//  📝 Match notes (Dec 24): every semifinal and final shows 📝 Open Note (bracket, Team Page, Live Matches, match screen). Admins edit; server: mnote_set.
 //  What's next (pool cards and the Team Page): each place shows its projected first match: playoff round, ~time, court and opponent.
 (function(){if(window.__p12||window.OV)return;window.__p12=1;let tries=0;
  function go(){if(!(window.__p11&&typeof A!=='undefined'&&typeof A.withdraw==='function'&&typeof wdPlan==='function'&&typeof consDefs==='function'&&typeof DEF!=='undefined')){if(++tries<300)setTimeout(go,150);return}
@@ -121,6 +122,31 @@
       const re=/(<b>[^<]*finish<\/b><br><span class="sm">)([\s\S]*?)(<\/span>)/;if(!re.test(h))return h;const L=[];const n=p.format==='two'?2:psize(p);
       for(let pl=1;pl<=n;pl++){let to='';P().forEach(q=>(q.slots||[]).forEach((s2,i)=>{if(s2&&s2.p===p.id&&+s2.place===pl)to=(isBr(q)?esc(shortName(q).replace(/\s*\(.*\)/,''))+' seed '+(i+1):esc(shortName(q))+' #'+(i+1))+proj(q,i);if(s2&&s2.rank&&(s2.pools||[]).includes(p.id)&&+(s2.place||2)===pl)to='2nd-place standings (top 3 Gold)'}));if(to)L.push(`<b>${ord(pl)}</b> → ${to}`)}
       if(L.length)h=h.replace(re,(x,a,b,c)=>a+L.join('<br>')+c)}catch(e){}return h}})(vTeam);
+
+  // ---------- 📝 match notes on every semifinal and final (Dec 24) ----------
+  //  Everyone: "📝 Open Note" → pop-up with the note (default "No notes yet."). Admin + super admin: edit, save or clear it (one shared note per match).
+  {const st=document.createElement('style');st.textContent='.mnl{display:inline-block;margin-top:3px;font-size:12.5px;font-weight:800;color:var(--deep);text-decoration:underline;cursor:pointer}.mnl.has{color:#a15c00}.bm .mnl{margin-top:1px}.mnc{border:2px solid #f0b429;background:#fffaf0}#mnsheet{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:75;display:flex;align-items:flex-end;justify-content:center}#mnsheet .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px;max-height:88vh;overflow:auto}#mnsheet .tx{white-space:pre-wrap;font-size:16px;line-height:1.4;background:#f7f9fa;border-radius:12px;padding:12px;margin:8px 0}#mnsheet textarea,#mnsheet input{width:100%;box-sizing:border-box;font-size:16px;border:1.5px solid #cfd8dc;border-radius:10px;padding:9px;margin:6px 0}#mnsheet textarea{min-height:110px}';document.head.appendChild(st)}
+  const isNM=mi=>!!(mi&&mi.p&&(mi.p.format==='bracket'||mi.p.format==='de')&&/^(Semifinal|Final)\b/.test((mi.d&&mi.d.lab)||''));
+  const mnote=id=>((C()||{}).mnotes||{})[id];
+  const mnLink=id=>{const n=mnote(id);return`<span class="mnl${n?' has':''}" data-act="mnote" data-id="${esc(id)}">📝 ${n?'Open Note (1)':'Open Note'}</span>`};
+  const whenN=t=>{try{return new Date(t).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
+  A.mnote=d=>{const mi=findMatch(d.id);if(!mi)return;let x=document.getElementById('mnsheet');if(x)x.remove();x=document.createElement('div');x.id='mnsheet';const n=mnote(d.id);const adm=isAdmin()&&!(window.EVMODE&&EVMODE.kind);
+    const nm=(()=>{try{return localStorage.getItem('p1440tdname')||''}catch(e){return''}})();
+    x.innerHTML=`<div class="sheet"><h3 style="margin:0 0 2px">📝 ${esc(mi.p.name)} · ${esc(mi.d.lab)}</h3><div class="sm mut">Ct ${mi.court}${mi.a&&mi.b?' · '+esc(tname(mi.a))+' vs '+esc(tname(mi.b)):''}</div>
+      <div class="tx">${n?esc(n.txt):'<span class="mut">No notes yet.</span>'}</div>${n?`<div class="sm mut">Updated by <b>${esc(n.by)}</b> · ${whenN(n.at)}</div>`:''}
+      ${adm?`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="sm" style="font-weight:800">Admin: edit this note</div><textarea id="mn_t" maxlength="600" placeholder="e.g. This match may start later due to rest time.">${esc(n?n.txt:'')}</textarea><input id="mn_b" maxlength="60" placeholder="Your name (shows on the note)" value="${esc(nm)}"><div class="btns"><button class="btn pri" id="mn_s">Save</button>${n?'<button class="btn" id="mn_c" style="color:#b42318">Clear note</button>':''}<button class="btn" id="mn_x">Close</button></div></div>`:'<div class="btns" style="margin-top:12px"><button class="btn" id="mn_x">Close</button></div>'}</div>`;
+    document.body.appendChild(x);
+    const save=async txt=>{const by=((document.getElementById('mn_b')||{}).value||'').trim();if(txt&&!by){toast('Add your name so people know who wrote it');return}
+      try{localStorage.setItem('p1440tdname',by)}catch(e){}let r=null;try{const q=await window.SB2.rpc('mnote_set',{p_code:adminCode(),p_match:d.id,p_txt:txt,p_by:by});r=q&&!q.error?q.data:null}catch(e){}
+      if(!r||!r.ok){toast(r&&r.err==='code'?'Your admin code no longer works. Sign in again.':'Not saved. Check your connection.');return}S.cfg.mnotes=r.mnotes;bump();x.remove();render();toast(txt?'📝 Note saved':'Note cleared')};
+    x.onclick=e=>{const id=e.target.id;if(e.target===x||id==='mn_x')x.remove();else if(id==='mn_s')save(((document.getElementById('mn_t')||{}).value||'').trim());else if(id==='mn_c'&&confirm('Clear this note for everyone?'))save('')}};
+  // match screen (public and scorer): note card at the top
+  const card=mi=>{if(!isNM(mi))return'';const n=mnote(mi.id);return`<div class="card mnc" data-act="mnote" data-id="${esc(mi.id)}" style="cursor:pointer"><b>📝 ${n?'Note':'Open Note'}</b><div class="sm" style="margin-top:2px">${n?esc(String(n.txt).slice(0,140))+(String(n.txt).length>140?'…':''):'<span class="mut">No notes yet.</span>'}</div></div>`};
+  window.vScorePublic=(function(o){return function(mi){const h=o.apply(this,arguments);return card(mi)+h}})(vScorePublic);
+  window.vScore=(function(o){return function(){const h=o.apply(this,arguments);try{if(!canScore())return h;const mi=S.sel&&findMatch(S.sel);return mi?card(mi)+h:h}catch(e){return h}}})(vScore);
+  // bracket boxes, Team Page schedule rows, Live Matches rows: "📝 Open Note" under every semifinal and final
+  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{document.querySelectorAll('.bm[data-id],.sched-row[data-id],.lvr[data-id]').forEach(el=>{const id=el.dataset.id;if(el.querySelector('.mnl'))return;const mi=findMatch(id);if(!isNM(mi))return;
+      const w=document.createElement('div');w.innerHTML=mnLink(id);const tgt=el.classList.contains('bm')?(el.querySelector('.bf')||el):(el.querySelector('.sp')||el);if(el.classList.contains('bm'))tgt.appendChild(document.createElement('br'));tgt.appendChild(w.firstChild.nodeType===1?w.firstChild:w)})}catch(e){}return r}})(render);
   // ---------- 🧪 test copies: 🎲 play the next round with sample scores (in memory only) ----------
   A.simnext=()=>{const M=window.EVMODE;if(!M||M.kind!=='draft')return;let n=0;const t0=Date.now();
     const L=allMatches().filter(mi=>mi.a&&mi.b&&mi.st!=='final'&&!(mi.d&&mi.d.ex));
