@@ -77,3 +77,4 @@
   A.go=(function(o){return function(d){if(d&&d.v==='people')loadPL();return o.apply(this,arguments)}})(A.go);
   try{renderNav();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p12load)return;window.__p12load=1;var s=document.createElement('script');s.src='patch12.js?v='+Date.now();document.body.appendChild(s)})();
