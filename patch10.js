@@ -128,7 +128,7 @@
     return`<div class="sm mut" style="margin:0 2px 8px">${L.length} of ${K.length} · ${[...new Set(K.map(x=>String(x.club).toLowerCase()))].length} clubs · ${[...new Set(K.flatMap(x=>x.roster||[]).map(n=>String(n).toLowerCase()))].length} players on rosters</div>`+L.map(x=>{const ph=String(x.phone||'').replace(/[^\d+]/g,'');const R=x.roster||[];
       return`<div class="card cok"><b style="font-size:16px">${esc(x.name)}</b>${x.manual?' <span class="sm mut">(added by you)</span>':''}<div class="sm">${esc(x.club)}</div><div class="sm mut" style="margin-top:4px">${R.length} on roster${x.manual?'':' · last seen '+f(x.last)}</div>
         ${R.length?`<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><div class="sm" style="font-weight:800;margin-bottom:2px">📋 Roster</div>${R.map(rosterLine).join('')}</div>`:''}
-        <div class="ct">${ph?`<a class="btn" href="tel:${esc(ph)}">📞 ${esc(x.phone)}</a>`:''}<a class="btn" href="mailto:${esc(x.email)}">✉️ Email</a></div></div>`}).join('')};
+        <div class="ct">${ph?`<a class="btn" href="tel:${esc(ph)}">📞 ${esc(x.phone)}</a>`:''}<a class="btn" href="mailto:${esc(x.email)}">✉️ Email</a><button class="btn" data-act="pedit" data-k="club" data-id="${esc(x.id||'')}" data-f="${esc(x.first_name||'')}" data-l="${esc(x.last_name||'')}" data-o="${esc(x.club||'')}" data-p="${esc(x.phone||'')}" data-e="${esc(x.email||'')}">✏️ Edit</button></div></div>`}).join('')};
   function vClubCoaches(){if(!(window.superView&&superView()))return'<div class="card mut">Super admin only.</div>';if(CI===undefined)loadCI();
     return`<div class="mapbar"><h2>📋 Club Coaches</h2><span class="sp"></span><button class="btn" data-act="clref">Refresh</button></div>`+(!CI?'<div class="sm mut">Loading…</div>':CI.err?'<div class="card">Couldn’t load. Tap Refresh to try again.</div>':`<input type="search" class="cof" id="clcq" placeholder="Find a Club Coach by name, club or player" autocomplete="off" value="${esc(CQ)}"><div id="clclist">${clRows()}</div>`)}
   document.addEventListener('input',e=>{if(e.target&&e.target.id==='clcq'){CQ=e.target.value;const l=document.getElementById('clclist');if(l)l.innerHTML=clRows()}});
@@ -136,3 +136,4 @@
   A.go=(function(o){return function(d){if(d&&d.v==='clubcoaches')loadCI();return o.apply(this,arguments)}})(A.go);
   try{bump();renderNav();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p11load)return;window.__p11load=1;var s=document.createElement('script');s.src='patch11.js?v='+Date.now();document.body.appendChild(s)})();
