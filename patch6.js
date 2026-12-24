@@ -96,6 +96,8 @@
      const rank={red:0,amber:1,gray:2};F.sort((a,b)=>((b.med?1:0)-(a.med?1:0))||(rank[a.lvl]-rank[b.lvl])||((b.cfx?1:0)-(a.cfx?1:0)));return F}})(flags);
    window.visFlags=function(){const vc=visCourts();return flags().filter(f=>f.c==null||(f.cs||[f.c]).some(c=>vc.includes(c)))}}
 
+  // ---------- One time only (Dec 24): no crossed-out old times next to a match, just the current time ----------
+  {const st=document.createElement('style');st.textContent='.sched{display:none!important}';document.head.appendChild(st)}
   // ---------- Match times (Dec 22): a typed time stays on the match's own day (Day 2 used to save as Day 1), and the match takes its new place in line on the court ----------
   const onDay=(p,t)=>{const x=new Date(t),d=new Date(dayStart(poolDay(p)));d.setHours(x.getHours(),x.getMinutes(),0,0);return d.getTime()};
   CHG.mtime=el=>{const mi=findMatch(el.dataset.id);if(!mi)return;const v=el.value;editMatch(el.dataset.id,m=>{if(!v){delete m.time;return}const[h,mm]=v.split(':').map(Number);const d=new Date(dayStart(poolDay(mi.p)));d.setHours(h,mm,0,0);m.time=d.getTime()})};
@@ -261,13 +263,39 @@
    // (later losers are working the quarterfinals then), then balanced seeds. Early matches go to the most rested pairs.
    window.consPairs=(function(o){return function(p){const k='cp2:'+p.id;if(k in memo)return memo[k];const base=o.apply(this,arguments);if(!base||!p.sched)return memo[k]=base;const par=pool(p.of),all=bracketDefs(par),D=all.filter(d=>d.br<=(p.thru||2));
      const pl={},lost={};D.forEach(d=>{const r=result(par,d.n);if(r){[r.a,r.b].forEach(t=>{(pl[t]=pl[t]||[]).push(d.slot)});lost[r.loser]=d.slot}});const mx=Math.max(...D.map(d=>d.slot));
-     const early=Object.values(p.sched).filter(x=>x.sl===mx+1).length;const seed=id=>{for(let i=0;i<psize(par);i++)if(slotTeam(par,i)===id)return i+1;return 99};
+     const early=p.breakMin?0:Object.values(p.sched).filter(x=>x.sl===mx+1).length;const seed=id=>{for(let i=0;i<psize(par);i++)if(slotTeam(par,i)===id)return i+1;return 99};
      const T=base.flat().sort((a,b)=>seed(a)-seed(b)),n=T.length,ix={};T.forEach((t,i)=>ix[t]=i);const club=id=>(((C().teams||[]).find(t=>t.id===id)||{}).club||'').trim().toLowerCase();
      const met=new Set();P().filter(q=>q.div===par.div&&!q.of).forEach(q=>defs(q).forEach(d=>{const r=result(q,d.n);if(r){met.add(r.a+'|'+r.b);met.add(r.b+'|'+r.a)}}));
      let best=null;const go=(rem,L,c)=>{if(best&&(c[0]>best.c[0]||(c[0]===best.c[0]&&c[1]>best.c[1])))return;if(rem.length<2){const f=Math.max(0,early-L.filter(([a,b])=>lost[a]<mx&&lost[b]<mx).length);const cc=[c[0],c[1],f,c[2]];if(!best||cc.some((v,i)=>v<best.c[i]&&cc.slice(0,i).every((w,j)=>w===best.c[j])))best={c:cc,L};return}
        const a=rem[0];for(let j=rem.length-1;j>0;j--){const b=rem[j];go(rem.filter((_,x)=>x&&x!==j),[...L,[a,b]],[c[0]+(met.has(a+'|'+b)?1:0),c[1]+(club(a)&&club(a)===club(b)?1:0),c[2]+Math.abs(ix[a]+ix[b]-(n-1))])}};go(T,[],[0,0,0]);
      const tired=t=>{const s=(pl[t]||[]).slice().sort((a,b)=>b-a);if(s[0]!==mx)return 0;let q=1;while(s[q]===s[0]-q)q++;return q};
      return memo[k]=best.L.map((x,i)=>({x,i,m:Math.max(tired(x[0]),tired(x[1])),s:tired(x[0])+tired(x[1])})).sort((a,b)=>(a.m-b.m)||(a.s-b.s)||(a.i-b.i)).map(y=>y.x)}})(consPairs)}
+
+  // ---------- Break before consolation + work teams set on the schedule (Dec 24, 14U) ----------
+  //  pool.breakMin = minutes every team in that pool rests after its last match (played or worked). sched[n].wk = work team: {pl:'d3poc',l:1} = loser of consolation 1, {pl:'d3po',w:{sz:8,k:0}} = winner of the 1st quarterfinal.
+  //  sched[n].t with soft:1 = planned time only: the match moves earlier or later with the real finish times.
+  {const brk=mi=>mi&&mi.p&&mi.p.breakMin?mi.p.breakMin*60000:0;const softT=mi=>{const x=psch(mi.p,mi.n);return!!(x&&x.soft)};
+   const setWk=(p,L)=>{if(p&&p.sched)L.forEach(d=>{const x=p.sched[d.n];if(x&&x.wk){const w={...x.wk};['l','w'].forEach(z=>{const r=w[z];if(r&&r.sz){const f=(w.pl&&w.pl!==p.id?bracketDefs(pool(w.pl)):L).find(y=>y.sz===r.sz&&y.k===r.k);w[z]=f?f.n:null}});if(w.l==null&&w.w==null)return;d.wk=w;if(w.pl){const k=w.pl+'-'+(w.l||w.w);d.after=[...new Set([...(d.after||[]),k])]}}});return L};
+   window.bracketDefs=(function(o){return function(p){return setWk(p,o.apply(this,arguments))}})(bracketDefs);
+   window.consDefs=(function(o){return function(p){return setWk(p,o.apply(this,arguments))}})(consDefs);
+   window.restInfo=(function(o){return function(id,mi){const b=brk(mi);if(!b)return o.apply(this,arguments);const L=(teamActs()[id]||[]).filter(x=>x.mi.seq<mi.seq&&poolDay(x.mi.p)===poolDay(mi.p)).map(x=>x.mi);if(!L.length)return null;
+     const e=x=>x.st==='final'?x.m.finishedAt:Infinity;const last=L.reduce((a,x)=>e(x)>=e(a)?x:a);return{last,streak:1,three:false,rest:b,why:'on the '+mi.p.breakMin+'-minute break before consolation'}}})(restInfo);
+   window.tgtStart=(function(o){return function(mi){let t=o.apply(this,arguments);const b=brk(mi);if(t==null||!b)return t;[mi.a,mi.b].forEach(id=>{const r=id&&restInfo(id,mi);if(r&&r.last.st==='final')t=Math.max(t,r.last.m.finishedAt+r.rest)});return t}})(tgtStart);
+   window.estimates=function(){if(memo.est)return memo.est;const E={};const c0=C();const W=(c0.warmup??10)*60000,slot=(c0.slotMin??55)*60000;const t0=now();const d0=dayStart();
+     const AM=allMatches();const byId={};AM.forEach(mi=>byId[mi.id]=mi);const TA=teamActs();memo.est=E;
+     const endOf=mi=>mi.st==='final'?mi.m.finishedAt:mi.st==='live'?Math.max(mi.m.startedAt+slot,t0+3*60000):(E[mi.id]!=null?E[mi.id]+slot:null);
+     for(let pass=0;pass<4;pass++)courts().forEach(c=>{let free=d0,hp=false;
+       AM.filter(mi=>mi.court===c).forEach(mi=>{
+         if(mi.st==='final'){E[mi.id]=mi.m.startedAt||mi.m.finishedAt;free=mi.m.finishedAt;hp=true;return}
+         if(mi.st==='live'){E[mi.id]=mi.m.startedAt;free=endOf(mi);hp=true;return}
+         const ds=dayStart(poolDay(mi.p));let start=Math.max(ds,hp?free+W:free);if(mi.m&&mi.m.time)start=Math.max(start,mi.m.time);{const ft=fixedTime(mi.p,mi.n);if(ft!=null&&!(mi.m&&mi.m.time)&&!softT(mi))start=Math.max(start,ft)}
+         {const bk=mi.a&&mi.b?0:brk(mi);(mi.d.after||[]).forEach(id=>{const f=byId[id];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e+bk)})}{const wr=mi.d.wk;if(wr&&!wr.pl&&(wr.l||wr.w)){const f=byId[mid(mi.p,wr.l||wr.w)];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e)}}[mi.d.a,mi.d.b].forEach(r=>{if(r&&(r.w||r.l)){const f=byId[mid(mi.p,r.w||r.l)];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e)}});[mi.d.a,mi.d.b].forEach(r=>{if(r&&r.s!=null&&!(r.s===0&&false)){const sl=(mi.p.slots||[])[r.s];if(sl&&sl.p&&!placeTeam(sl.p,sl.place))AM.forEach(x=>{if(x.p.id===sl.p){const e=endOf(x);if(e!=null)start=Math.max(start,e)}});if(sl&&sl.rank&&!rankTable(sl).complete)AM.forEach(x=>{if((sl.pools||[]).includes(x.p.id)){const e=endOf(x);if(e!=null)start=Math.max(start,e)}})}});
+         [[mi.a,1],[mi.b,1],[mi.work,0]].forEach(([id,pl])=>{if(!id)return;
+           const prev=(TA[id]||[]).filter(x=>x.mi.seq<mi.seq&&x.mi!==mi&&!(x.role==='work'&&!pl&&sameSplit(x.mi,mi))).pop();
+           if(prev){const e=endOf(prev.mi);if(e!=null)start=Math.max(start,e+(pl&&prev.mi.court!==c?W:0))}
+           if(pl){const ri=restInfo(id,mi);if(ri&&ri.rest){const e=endOf(ri.last);if(e!=null)start=Math.max(start,e+ri.rest)}}});
+         if(t0>ds&&t0<ds+18*36e5)start=Math.max(start,t0);E[mi.id]=start;free=start+slot})});
+     return E};}
 
   // ---------- Split work stays split after a match starts (Dec 22) ----------
   //  The app locks the work team in at the first point; this also remembers the partner court, so a planned split is never flagged as a double-booking.
