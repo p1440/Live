@@ -283,12 +283,14 @@
    window.tgtStart=(function(o){return function(mi){let t=o.apply(this,arguments);const b=brk(mi);if(t==null||!b)return t;[mi.a,mi.b].forEach(id=>{const r=id&&restInfo(id,mi);if(r&&r.last.st==='final')t=Math.max(t,r.last.m.finishedAt+r.rest)});return t}})(tgtStart);
    window.estimates=function(){if(memo.est)return memo.est;const E={};const c0=C();const W=(c0.warmup??10)*60000,slot=(c0.slotMin??55)*60000;const t0=now();const d0=dayStart();
      const AM=allMatches();const byId={};AM.forEach(mi=>byId[mi.id]=mi);const TA=teamActs();memo.est=E;
+     // courts a match was moved away from (or later on): the matches left there keep their planned times instead of sliding up into the gap (Dec 24)
+     const left=new Set();AM.forEach(mi=>{if(!mi.m||(!mi.m.court&&!mi.m.time))return;const d=mi.d,p=mi.p,x=psch(p,d.n);const c0=d.court?+d.court:x&&x.c?+x.c:p.courts&&p.courts.length?+p.courts[d.c||0]:+p.court;if(mi.m.time||+mi.m.court!==c0)left.add(c0+'|'+poolDay(p))});
      const endOf=mi=>mi.st==='final'?mi.m.finishedAt:mi.st==='live'?Math.max(mi.m.startedAt+slot,t0+3*60000):(E[mi.id]!=null?E[mi.id]+slot:null);
      for(let pass=0;pass<4;pass++)courts().forEach(c=>{let free=d0,hp=false;
        AM.filter(mi=>mi.court===c).forEach(mi=>{
          if(mi.st==='final'){E[mi.id]=mi.m.startedAt||mi.m.finishedAt;free=mi.m.finishedAt;hp=true;return}
          if(mi.st==='live'){E[mi.id]=mi.m.startedAt;free=endOf(mi);hp=true;return}
-         const ds=dayStart(poolDay(mi.p));let start=Math.max(ds,hp?free+W:free);if(mi.m&&mi.m.time)start=Math.max(start,mi.m.time);{const ft=fixedTime(mi.p,mi.n);if(ft!=null&&!(mi.m&&mi.m.time)&&!softT(mi))start=Math.max(start,ft)}
+         const ds=dayStart(poolDay(mi.p));let start=Math.max(ds,hp?free+W:free);if(mi.m&&mi.m.time)start=Math.max(start,mi.m.time);{const ft=fixedTime(mi.p,mi.n);if(ft!=null&&!(mi.m&&mi.m.time)&&!softT(mi))start=Math.max(start,ft)}if(left.has(c+'|'+poolDay(mi.p))&&!(mi.m&&mi.m.time)){const pt=planT()[mi.id];if(pt)start=Math.max(start,pt)}
          {const bk=mi.a&&mi.b?0:brk(mi);(mi.d.after||[]).forEach(id=>{const f=byId[id];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e+bk)})}{const wr=mi.d.wk;if(wr&&!wr.pl&&(wr.l||wr.w)){const f=byId[mid(mi.p,wr.l||wr.w)];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e)}}[mi.d.a,mi.d.b].forEach(r=>{if(r&&(r.w||r.l)){const f=byId[mid(mi.p,r.w||r.l)];const e=f&&endOf(f);if(e!=null)start=Math.max(start,e)}});[mi.d.a,mi.d.b].forEach(r=>{if(r&&r.s!=null&&!(r.s===0&&false)){const sl=(mi.p.slots||[])[r.s];if(sl&&sl.p&&!placeTeam(sl.p,sl.place))AM.forEach(x=>{if(x.p.id===sl.p){const e=endOf(x);if(e!=null)start=Math.max(start,e)}});if(sl&&sl.rank&&!rankTable(sl).complete)AM.forEach(x=>{if((sl.pools||[]).includes(x.p.id)){const e=endOf(x);if(e!=null)start=Math.max(start,e)}})}});
          [[mi.a,1],[mi.b,1],[mi.work,0]].forEach(([id,pl])=>{if(!id)return;
            const prev=(TA[id]||[]).filter(x=>x.mi.seq<mi.seq&&x.mi!==mi&&!(x.role==='work'&&!pl&&sameSplit(x.mi,mi))).pop();
