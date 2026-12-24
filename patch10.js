@@ -4,7 +4,7 @@
 //     ＋ Add players to a roster (kept on the server, follows them from event to event).
 //     My roster dashboard: playing now and up next (time and court), each match's three set scores (tap → box score),
 //     then Completed matches with the most recently finished first. Players not at this event are listed at the bottom.
-//  Dec 23: old "Coach" sign-in choice removed. Super admin: Club view in the view switch; 📋 Club Coaches page (super admin only, like College Coaches): search, rosters, call or email.
+//  Dec 23: old "Coach" sign-in choice removed. Dec 24: "Fan / family" removed too (the public doesn't sign in; everything is open). Super admin: Club view in the view switch; 📋 Club Coaches page (super admin only, like College Coaches): search, rosters, call or email.
 //  College and Club Coaches never see badges (team badges, All-Tournament nominations). Phones and emails stay admin-only.
 (function(){if(window.__p10||window.OV)return;window.__p10=1;let tries=0;
  function go(){if(!(window.__p7&&typeof window.isCoach==='function'&&typeof A!=='undefined'&&typeof allMatches==='function'&&typeof pinfo==='function'&&typeof vTeam==='function'&&typeof vScorePublic==='function')){if(++tries<300)setTimeout(go,150);return}
@@ -30,7 +30,7 @@
    '.clq{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:1.5px solid #cfd8dc;border-radius:10px}.clres .cosv{padding:7px 0}';document.head.appendChild(st)}
   // ---------- Sign In: "Club Coach" with a Club field and no code ----------
   function clForm(){const r=document.getElementById('g_role');if(!r)return;if(![...r.options].some(o=>o.value==='Club Coach')){const o=document.createElement('option');o.textContent='Club Coach';o.value='Club Coach';const c=[...r.options].find(x=>x.value==='College Coach')||null;if(c)r.insertBefore(o,c);else r.appendChild(o);if((S.g||{}).role==='Club Coach')r.value='Club Coach'}
-    {const old=[...r.options].find(o=>o.value==='Coach');if(old){if(r.value==='Coach')r.value='';old.remove()}
+    {[...r.options].filter(o=>o.value==='Coach'||/^Fan/.test(o.value)).forEach(old=>{if(r.value===old.value)r.value='';old.remove()});
      const pa=[...r.options].find(o=>o.value==='Parent');const cc=[...r.options].find(o=>o.value==='Club Coach'),co=[...r.options].find(o=>o.value==='College Coach');
      if(pa&&cc){pa.after(cc);if(co)cc.after(co)}}
     let w=document.getElementById('g_clubw');if(!w){w=document.createElement('div');w.id='g_clubw';w.innerHTML='<label class="f" for="g_club">Club</label><input type="text" id="g_club" maxlength="100" placeholder="e.g. The Sand Club" autocomplete="organization"><div class="legend" style="margin-top:4px">Club Coaches don’t need a code. Add your players to 📋 My roster to see their scores, next match and court in one place.</div>';
