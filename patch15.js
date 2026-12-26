@@ -43,7 +43,7 @@
   // what would happen if this match were on the schedule (nothing is stored)
   function check(x){const base=new Set(courtConflicts().map(f=>f.txt)),E0={...estimates()};const cfg=S.cfg,keep=memo;const out=[];const t=hm(x.day,x.t);
     if(t<now()-5*60000)out.push('That time has already passed.');
-    try{S.cfg={...cfg,extras:(cfg.extras||[]).concat([{...x,id:'xnew',no:0}])};memo={};const E=estimates();courtConflicts().map(f=>f.txt).filter(f=>!base.has(f)).forEach(f=>out.push(strip(f).replace(/ Extra Match #0/g,' new match').replace(/the new match/g,'the new match')));
+    try{S.cfg={...cfg,extras:(cfg.extras||[]).concat([{...x,id:'xnew',no:0}])};memo={};const E=estimates();courtConflicts().map(f=>f.txt).filter(f=>!base.has(f)).forEach(f=>out.push((/is working two courts/.test(f)?strip(f)+' They would split ✂️: one player on each court.':strip(f)).replace(/ Extra Match #0/g,' new match').replace(/the new match/g,'the new match')));
       const live=allMatches().find(y=>y.st==='live'&&y.court===x.c&&!isX(y));if(!out.length&&E['xnew-1']>t+60000)out.push('It can’t start until about '+fmt(E['xnew-1'])+'. '+(live?'Ct '+x.c+' has a match in progress.':'A team or the court isn’t free before then, or a team needs its rest break.'));
       let w=null;allMatches().forEach(y=>{if(y.id==='xnew-1'||y.st!=='up'||poolDay(y.p)!==x.day)return;const d=E[y.id]-E0[y.id];if(d>60000&&(!w||d>w.d))w={y,d}});if(w)out.push('It would push '+lab(w.y)+' back to '+fmt(E[w.y.id])+'.')}
     finally{S.cfg=cfg;memo=keep}return out}
@@ -69,7 +69,7 @@
   function opts(div,sel,none){const T=Object.values(teamState(div)).sort((a,b)=>a.name.localeCompare(b.name));const g=(k,l)=>{const L=T.filter(t=>t.g===k);return L.length?`<optgroup label="${l}">${L.map(t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${k==='ok'?'':'⚠ '}${esc(t.name)}${t.why?' ('+esc(t.why)+')':''}</option>`).join('')}</optgroup>`:''};
     return`<option value="">${none}</option>`+g('ok','Out and free')+g('work','⚠ Out, still working')+g('in','⚠ Not out yet')}
   function draw(){const el=document.getElementById('xm');if(!el||!F)return;const q=i=>el.querySelector('#'+i);const D=divs();
-    q('xm_div').innerHTML=D.map(d=>`<option ${d===F.div?'selected':''}>${esc(d)}</option>`).join('');q('xm_a').innerHTML=opts(F.div,F.a,'Choose a team');q('xm_b').innerHTML=opts(F.div,F.b,'Choose a team');q('xm_w').innerHTML=opts(F.div,F.w,'Assign later');
+    q('xm_div').innerHTML=D.map(d=>`<option ${d===F.div?'selected':''}>${esc(d)}</option>`).join('');q('xm_a').innerHTML=opts(F.div,F.a,'Choose a team');q('xm_b').innerHTML=opts(F.div,F.b,'Choose a team');q('xm_w').innerHTML=opts(F.div,F.w,'Assign later').replace('</option>','</option><option value="ref" '+(F.w==='ref'?'selected':'')+'>Winner or loser of a match…</option>');
     status()}
   function status(){const el=document.getElementById('xm');if(!el||!F)return;const s=el.querySelector('#xm_st'),b=el.querySelector('#xm_go');
     const E=estimates(),t=F.t?hm(F.day,F.t):null;const used=new Set();if(t!=null)allMatches().forEach(m=>{if(poolDay(m.p)===F.day&&m.st!=='final'){const x=m.st==='live'?Math.max(m.m.startedAt,now()-slot()+3e5):E[m.id];if(Math.abs(x-t)<slot())used.add(m.court)}});
@@ -77,9 +77,9 @@
     const TS=teamState(F.div);
     let e='';if(!F.a||!F.b)e='Pick both teams.';else if(F.a===F.b)e='Pick two different teams.';else if(F.w&&(F.w===F.a||F.w===F.b))e='The work team can’t be one of the teams playing.';else if(!F.t)e='Pick a time.';
     if(e){s.className='st';s.textContent=e;b.disabled=true;b.textContent='Add match';F.ok=null;return}
-    const L=[F.a,F.b,F.w].filter(Boolean).map(id=>{const t=TS[id];return !t?tname(id)+' has withdrawn.':t.g==='ok'?'':t.g==='work'?t.name+' still has to work ('+t.why.replace(/^works /,'')+').':t.name+' isn’t out yet ('+t.why+').'}).filter(Boolean).concat(check(F));const p=played(F.a,F.b);b.disabled=false;b.textContent=L.length?'Add anyway':'Add match';b.classList.toggle('pri',!L.length);F.ok=!L.length;
-    s.className='st '+(L.length?'bad':'ok');s.innerHTML=(L.length?L.map(x=>`<div>⚠ ${esc(x)}</div>`).join(''):`<div><b>✓ Ct ${F.c} is open at ${fmt(hm(F.day,F.t))}</b>${F.w?', and all three teams are free.':'. Both teams are free. No work team yet.'}</div>`)+(p?`<div>These teams ${p.st==='final'?'already played':'are already set to play'} each other (${esc(lab(p))}).</div>`:'')}
-  A.xadd=d0=>{if(!can())return;const day=xday();const D=divs();const f=cfGet();F={day,div:d0&&D.includes(d0.div)?d0.div:f&&f.mode==='div'&&D.includes(f.div)?f.div:D[0],a:'',b:'',w:'',...openTimes(day)};const old=document.getElementById('xm');if(old)old.remove();
+    const L=[F.a,F.b,F.w==='ref'?'':F.w].filter(Boolean).map(id=>{const t=TS[id];return !t?tname(id)+' has withdrawn.':t.g==='ok'?'':t.g==='work'?t.name+' still has to work ('+t.why.replace(/^works /,'')+').':t.name+' isn’t out yet ('+t.why+').'}).filter(Boolean).concat(check({...F,w:F.w==='ref'?'':F.w}));const p=played(F.a,F.b);b.disabled=false;b.textContent=L.length?'Add anyway':'Add match';b.classList.toggle('pri',!L.length);F.ok=!L.length;
+    s.className='st '+(L.length?'bad':'ok');s.innerHTML=(L.length?L.map(x=>`<div>⚠ ${esc(x)}</div>`).join(''):`<div><b>✓ Ct ${F.c} is open at ${fmt(hm(F.day,F.t))}</b>${F.w==='ref'?'. Both teams are free. You’ll pick the match for the work team next.':F.w?', and all three teams are free.':'. Both teams are free. No work team yet.'}</div>`)+(p?`<div>These teams ${p.st==='final'?'already played':'are already set to play'} each other (${esc(lab(p))}).</div>`:'')}
+  A.xadd=d0=>{if(!can())return;const day=xday();const D=divs();const f=cfGet();F={day,by:null,div:d0&&D.includes(d0.div)?d0.div:f&&f.mode==='div'&&D.includes(f.div)?f.div:D[0],a:'',b:'',w:'',...openTimes(day)};const old=document.getElementById('xm');if(old)old.remove();
     const x=document.createElement('div');x.id='xm';x.innerHTML=`<div class="sheet"><h3>Add a match</h3><div class="sm mut">An extra match. It doesn’t count toward standings, seeding or brackets. Only ${dayName(day)} · Day ${day}. Teams still playing or working are marked ⚠.</div>
       <label class="f" for="xm_div">Division</label><select id="xm_div"></select>
       <label class="f" for="xm_a">Team A</label><select id="xm_a"></select><label class="f" for="xm_b">Team B</label><select id="xm_b"></select><label class="f" for="xm_w">Work team</label><select id="xm_w"></select>
@@ -90,9 +90,9 @@
   const rpc=async(op,id,data)=>{try{const q=await window.SB2.rpc('extra_match',{p_code:adminCode(),p_op:op,p_id:id,p_data:data});return q&&!q.error?q.data:null}catch(e){return null}};
   const ERR={code:'Your admin code no longer works. Sign in again.',bad:'Not saved. Check the teams, court and time.',full:'That’s the limit of 60 extra matches.',started:'This match has started. Reset it to not started first, then delete it.'};
   async function save(){if(!F||busy||!can())return;draw();const b=document.getElementById('xm_go');if(!b||b.disabled)return;busy=true;b.disabled=true;const f={...F};
-    const r=await rpc('add',null,{div:f.div,a:f.a,b:f.b,w:f.w,c:f.c,day:f.day,t:f.t,by:myName()||''});busy=false;
+    const r=await rpc('add',null,{div:f.div,a:f.a,b:f.b,w:f.w==='ref'?'':f.w,c:f.c,day:f.day,t:f.t,by:myName()||''});busy=false;
     if(!r||!r.ok){b.disabled=false;toast(r?ERR[r.err]||ERR.bad:'No connection. Check Courts before trying again.');if(!r&&window.pollMatches)pollMatches(false);return}
-    S.cfg={...S.cfg,extras:r.extras};bump();const x=document.getElementById('xm');if(x)x.remove();F=null;S.gday=f.day;render();toast('✓ Match added: Ct '+f.c+' at '+fmt(hm(f.day,f.t)))}
+    S.cfg={...S.cfg,extras:r.extras};bump();const x=document.getElementById('xm');if(x)x.remove();F=null;S.gday=f.day;render();toast('✓ Match added: Ct '+f.c+' at '+fmt(hm(f.day,f.t)));if(f.w==='ref'&&r.x&&A.wropen)A.wropen({id:r.x.id+'-1'});else if(f.w&&r.x){const nm=findMatch(r.x.id+'-1');if(nm&&typeof otherWork==='function'&&otherWork(f.w,nm))assignWork(nm.id,f.w)}}
   A.xdel=async d=>{const mi=findMatch(d.id);if(!can()||!isX(mi)||busy)return;if(!confirm('Delete '+lab(mi)+' ('+mi.aL+' vs '+mi.bL+')?'))return;busy=true;const r=await rpc('del',mi.p.id,{});busy=false;
     if(!r||!r.ok){toast(r?ERR[r.err]||ERR.bad:'No connection. Try again.');return}const mm={...S.matches};delete mm[mi.id];S.matches=mm;S.cfg={...S.cfg,extras:r.extras};S.sel=null;S.view='courts';bump();render();toast('Match deleted')};
   // ---------- match screen ----------
@@ -114,3 +114,4 @@
   window.render=(function(o){return function(){const r=o.apply(this,arguments);try{if(S.view==='courts'&&can()&&S.gday===xday()&&!document.querySelector('.xmbtn')){const w=document.querySelector('.dghint')||document.querySelector('.gwrap');if(w){const b=document.createElement('button');b.className='btn pri xmbtn';b.dataset.act='xadd';b.textContent='+ Add match';w.parentNode.insertBefore(b,w)}}}catch(e){}return r}})(render);
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p16load||window.OV)return;window.__p16load=1;var s=document.createElement('script');s.src='patch16.js?v='+Date.now();document.body.appendChild(s)})();
