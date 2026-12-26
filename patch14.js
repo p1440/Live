@@ -3,6 +3,7 @@
 //  • The first phone to start scoring owns the match. Other scorers see "Being scored by …" and can only watch.
 //  • Hand off opens the match to the next phone. After 3 minutes without an entry, another signed-in phone can take over.
 //  • Admins are never locked out, never lock others by accident, and can Take over or Hand off at any time.
+(function(){if(location.protocol.indexOf('http')!==0||window.__p15load)return;window.__p15load=1;var s=document.createElement('script');s.src='patch15.js?v='+Date.now();document.body.appendChild(s)})();
 (function(){if(window.__p14||window.OV)return;window.__p14=1;let tries=0;const IDLE=180000;
  function go(){if(!(window.__p13&&window.__p12&&window.SY&&SY.k&&typeof A!=='undefined'&&typeof vScore==='function')){if(++tries<300)setTimeout(go,150);return}
   const st=document.createElement('style');st.textContent='.ownb{display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.3;border:2px solid #cfd8dc;background:#fff}.ownb.lock{border-color:#f0b429;background:#fffaf0}.ownb.me{border-color:#1d8a3a;background:#f1faf3}.ownb .sp{flex:1;min-width:0}.ownb .btn{white-space:nowrap}.ownb .sm{display:block}#ownsheet{position:fixed;inset:0;background:rgba(10,25,40,.55);z-index:76;display:flex;align-items:flex-end;justify-content:center}#ownsheet .sheet{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;width:100%;max-width:520px}#ownsheet h3{margin:0 0 6px}';document.head.appendChild(st);
