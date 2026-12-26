@@ -1,4 +1,6 @@
 // © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
+// Dec 26: hidden copy of the app inside the score overlay page (see patch18.js): it only works out matches and times. No polling, no drawing, no visit counts.
+if(window.name==='p1440engine'&&window.parent!==window){try{Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return'hidden'}});Object.defineProperty(document,'hidden',{configurable:true,get:function(){return true}})}catch(e){}window.track=function(){};window.render=function(){};window.renderNav=function(){}}
 // p1440 Live small updates. Loaded after the main app (index.html).
 // Dec 15: public match screen - scoreboard (Sets 1-3) above the score; live links and jersey notes under each score box;
 // player names one per line; no live/jersey in pool standings.
