@@ -157,9 +157,9 @@
   const siRpc=async(fn,a)=>{if(!window.SB2)return{error:1};try{return await window.SB2.rpc(fn,a||{})}catch(e){return{error:e}}};
   window.vGate=(function(o){return function(){let h=o.apply(this,arguments);let rl='';const h0=h;h=h.replace(/<label class="f">I am a…<\/label><select id="g_role">[\s\S]*?<\/select>/,x=>{rl=x;return''});if(!rl)return h0;
     rl=rl.replace(/<option ([^>]*)>Staff \/ volunteer<\/option>/,()=>`<option ${(S.g||{}).role==='Staff'?'selected':''}>Staff</option>`);
-    const code=`<div class="gcode${SI.bad?' bad':''}"><label class="f" for="g_code">Code</label><input type="password" class="cdin" id="g_code" inputmode="numeric" autocomplete="off" placeholder="Enter your code"><div class="legend" id="g_codemsg">${SI.bad?`<b style="color:#b42318">${esc(SI.bad)}</b>`:'Get today’s code from the p1440 tournament desk.'}</div></div>`;
+    const code=`<div class="gcode${SI.bad?' bad':''}"><label class="f" for="g_code">Code</label><input type="password" class="cdin" id="g_code" inputmode="numeric" autocomplete="off" placeholder="Enter your code"><div class="legend" id="g_codemsg">${SI.bad?`<b style="color:#b42318">${esc(SI.bad)}</b>`:'Use the code from your p1440 email, or ask at the headquarters tent.'}</div></div>`;
     h=h.replace('<div class="two">',rl+'<div class="two">').replace('<label style="display:flex;gap:8px',code+'<label style="display:flex;gap:8px');
-    h=h.replace('To enter scores, we just need your information.','To enter scores, fill this in and add the code from the tournament desk.');
+    h=h.replace('To enter scores, we just need your information.','To enter scores, fill this in and add your scoring code.');
     if(SI.note)h=h.replace('<h1>',`<div class="gnote">${esc(SI.note)}</div><h1>`);return h}})(vGate);
   function askSuper(){if(document.getElementById('supask'))return;const d=document.createElement('div');d.id='supask';
     d.innerHTML='<div class="sheet"><h3>✓ Admin is unlocked</h3><div class="sm mut">Are you the super admin? Enter that code, or continue as Admin.</div><input type="password" class="cdin" id="supin" inputmode="numeric" autocomplete="off" placeholder="Super admin code"><div class="btns"><button class="btn pri" id="supgo">Unlock super admin</button><button class="btn" id="supno">No, continue as Admin</button></div></div>';
