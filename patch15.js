@@ -1,6 +1,7 @@
 // © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch15.js (Dec 25). Loaded by patch14.js. Extra matches: admins add a match by hand (division, two teams, work team, day, court, time).
 //  • Stored in the event as C().extras (server: extra_match), separate from pools: standings, seeding, brackets and badges for results never see them.
+//  • Only on the last day. Any team can be picked; teams still playing or working are flagged, not blocked (Allen, Dec 25).
 //  • They show on Courts, Live Matches and Team Pages and are scored like any match. Not started yet = an admin can delete it.
 (function(){if(window.__p15)return;window.__p15=1;let tries=0;
  function go(){if(!(typeof A!=='undefined'&&typeof allMatches==='function'&&typeof schedTimes==='function'&&(window.OV?window.SY:window.__p14&&window.__p6&&typeof planT==='function'))){if(++tries<300)setTimeout(go,150);return}
@@ -44,30 +45,44 @@
   function openTimes(day){ // earliest court to finish that day
     const E=estimates(),SL=slot(),W=(C().warmup??10)*60000;const end={};courts().forEach(c=>end[c]=dayStart(day));allMatches().forEach(m=>{if(poolDay(m.p)!==day)return;const e=m.st==='final'?m.m.finishedAt+W:m.st==='live'?Math.max(m.m.startedAt+SL,now())+W:E[m.id]+SL;if(end[m.court]!=null)end[m.court]=Math.max(end[m.court],e)});
     const c=courts().sort((a,b)=>end[a]-end[b]||a-b)[0];const t=Math.ceil(Math.max(end[c]||0,now()<dayStart(day)+18*36e5?now():0)/3e5)*3e5;return{c,t:hhmm(t)}}
-  function opts(day,div,sel,none){const left=new Set();allMatches().forEach(m=>{if(m.st!=='final'&&poolDay(m.p)===day){left.add(m.a);left.add(m.b)}});const out=wd();const T=(C().teams||[]).filter(t=>(t.div||'')===div&&!out.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    const o=t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${esc(t.name)}</option>`;const A1=T.filter(t=>!left.has(t.id)),B1=T.filter(t=>left.has(t.id));
-    return`<option value="">${none}</option>`+(A1.length?`<optgroup label="No matches left that day">${A1.map(o).join('')}</optgroup>`:'')+(B1.length?`<optgroup label="Still has a match that day">${B1.map(o).join('')}</optgroup>`:'')}
+  // ---------- who can play or work an extra match: out of the bracket and consolation, no work left, not in another extra match ----------
+  const xday=()=>Math.max(...days());
+  function teamState(div){const k='xts:'+div;if(memo[k])return memo[k];const R={},AM=allMatches(),out=wd();const BR=P().filter(p=>(p.div||'')===div&&(p.format==='bracket'||p.format==='de'));
+    const seat={};BR.forEach(p=>{for(let i=0;i<psize(p);i++){const id=slotTeam(p,i);if(id&&!seat[id])seat[id]=p}});
+    (C().teams||[]).filter(t=>(t.div||'')===div&&!out.has(t.id)).forEach(t=>{const id=t.id;const say=(g,why)=>{R[id]={id,name:t.name,g,why}};
+      const at=m=>(m.st==='live'?'now, ':'')+'Ct '+m.court+(m.st==='live'?'':' at '+fmt(estimates()[m.id]));
+      const play=AM.find(m=>m.st!=='final'&&(m.a===id||m.b===id));if(play)return say('in',isX(play)?'in Extra Match '+play.d.lab:'plays '+at(play));
+      const p=seat[id];if(!p)return say('in','not in a bracket yet');
+      const lost=defs(p).find(d=>{const r=result(p,d.n);return r&&r.loser===id}),fin=defs(p).find(d=>!defs(p).some(x=>[x.a,x.b].some(r=>r&&r.w===d.n)));
+      if(!lost){const f=fin&&result(p,fin.n);if(!(f&&f.winner===id))return say('in','still in the bracket')}
+      else{const co=P().find(q=>q.format==='cons'&&q.of===p.id);if(co&&lost.br<=(co.thru||2)&&!consPairs(co))return say('in','waiting for consolation')}
+      const w=AM.find(m=>m.st!=='final'&&m.work===id);if(w)return say('work','works '+at(w));
+      say('ok','')});
+    return memo[k]=R}
+  function opts(div,sel,none){const T=Object.values(teamState(div)).sort((a,b)=>a.name.localeCompare(b.name));const g=(k,l)=>{const L=T.filter(t=>t.g===k);return L.length?`<optgroup label="${l}">${L.map(t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${k==='ok'?'':'⚠ '}${esc(t.name)}${t.why?' ('+esc(t.why)+')':''}</option>`).join('')}</optgroup>`:''};
+    return`<option value="">${none}</option>`+g('ok','Out and free')+g('work','⚠ Out, still working')+g('in','⚠ Not out yet')}
   function draw(){const el=document.getElementById('xm');if(!el||!F)return;const q=i=>el.querySelector('#'+i);const D=divs();
-    q('xm_div').innerHTML=D.map(d=>`<option ${d===F.div?'selected':''}>${esc(d)}</option>`).join('');q('xm_a').innerHTML=opts(F.day,F.div,F.a,'Choose a team');q('xm_b').innerHTML=opts(F.day,F.div,F.b,'Choose a team');q('xm_w').innerHTML=opts(F.day,F.div,F.w,'Assign later');
-    q('xm_day').innerHTML=days().map(d=>`<option value="${d}" ${d===F.day?'selected':''}>${dayName(d)} · Day ${d}</option>`).join('');status()}
+    q('xm_div').innerHTML=D.map(d=>`<option ${d===F.div?'selected':''}>${esc(d)}</option>`).join('');q('xm_a').innerHTML=opts(F.div,F.a,'Choose a team');q('xm_b').innerHTML=opts(F.div,F.b,'Choose a team');q('xm_w').innerHTML=opts(F.div,F.w,'Assign later');
+    status()}
   function status(){const el=document.getElementById('xm');if(!el||!F)return;const s=el.querySelector('#xm_st'),b=el.querySelector('#xm_go');
     const E=estimates(),t=F.t?hm(F.day,F.t):null;const used=new Set();if(t!=null)allMatches().forEach(m=>{if(poolDay(m.p)===F.day&&m.st!=='final'){const x=m.st==='live'?Math.max(m.m.startedAt,now()-slot()+3e5):E[m.id];if(Math.abs(x-t)<slot())used.add(m.court)}});
     el.querySelector('#xm_c').innerHTML=courts().map(c=>`<option value="${c}" ${c===F.c?'selected':''}>Ct ${c}${used.has(c)?' (in use)':''}</option>`).join('');
+    const TS=teamState(F.div);
     let e='';if(!F.a||!F.b)e='Pick both teams.';else if(F.a===F.b)e='Pick two different teams.';else if(F.w&&(F.w===F.a||F.w===F.b))e='The work team can’t be one of the teams playing.';else if(!F.t)e='Pick a time.';
     if(e){s.className='st';s.textContent=e;b.disabled=true;b.textContent='Add match';F.ok=null;return}
-    const L=check(F);const p=played(F.a,F.b);b.disabled=false;b.textContent=L.length?'Add anyway':'Add match';b.classList.toggle('pri',!L.length);F.ok=!L.length;
+    const L=[F.a,F.b,F.w].filter(Boolean).map(id=>{const t=TS[id];return !t?tname(id)+' has withdrawn.':t.g==='ok'?'':t.g==='work'?t.name+' still has to work ('+t.why.replace(/^works /,'')+').':t.name+' isn’t out yet ('+t.why+').'}).filter(Boolean).concat(check(F));const p=played(F.a,F.b);b.disabled=false;b.textContent=L.length?'Add anyway':'Add match';b.classList.toggle('pri',!L.length);F.ok=!L.length;
     s.className='st '+(L.length?'bad':'ok');s.innerHTML=(L.length?L.map(x=>`<div>⚠ ${esc(x)}</div>`).join(''):`<div><b>✓ Ct ${F.c} is open at ${fmt(hm(F.day,F.t))}</b>${F.w?', and all three teams are free.':'. Both teams are free. No work team yet.'}</div>`)+(p?`<div>These teams ${p.st==='final'?'already played':'are already set to play'} each other (${esc(lab(p))}).</div>`:'')}
-  A.xadd=()=>{if(!can())return;const day=days().includes(S.gday)?S.gday:days()[0];const D=divs();const f=cfGet();F={day,div:f&&f.mode==='div'&&D.includes(f.div)?f.div:D[0],a:'',b:'',w:'',...openTimes(day)};const old=document.getElementById('xm');if(old)old.remove();
-    const x=document.createElement('div');x.id='xm';x.innerHTML=`<div class="sheet"><h3>Add a match</h3><div class="sm mut">An extra match. It doesn’t count toward standings, seeding or brackets.</div>
-      <div class="g3" style="grid-template-columns:1fr 1.4fr"><div><label class="f" for="xm_div">Division</label><select id="xm_div"></select></div><div><label class="f" for="xm_day">Day</label><select id="xm_day"></select></div></div>
+  A.xadd=d0=>{if(!can())return;const day=xday();const D=divs();const f=cfGet();F={day,div:d0&&D.includes(d0.div)?d0.div:f&&f.mode==='div'&&D.includes(f.div)?f.div:D[0],a:'',b:'',w:'',...openTimes(day)};const old=document.getElementById('xm');if(old)old.remove();
+    const x=document.createElement('div');x.id='xm';x.innerHTML=`<div class="sheet"><h3>Add a match</h3><div class="sm mut">An extra match. It doesn’t count toward standings, seeding or brackets. Only ${dayName(day)} · Day ${day}. Teams still playing or working are marked ⚠.</div>
+      <label class="f" for="xm_div">Division</label><select id="xm_div"></select>
       <label class="f" for="xm_a">Team A</label><select id="xm_a"></select><label class="f" for="xm_b">Team B</label><select id="xm_b"></select><label class="f" for="xm_w">Work team</label><select id="xm_w"></select>
       <div class="g3" style="grid-template-columns:1fr 1fr"><div><label class="f" for="xm_c">Court</label><select id="xm_c"></select></div><div><label class="f" for="xm_t">Start time</label><input type="time" id="xm_t" step="300" value="${F.t}"></div></div>
       <div class="st" id="xm_st"></div><div class="btns" style="margin-top:14px"><button class="btn pri" id="xm_go">Add match</button><button class="btn" id="xm_no">Cancel</button></div></div>`;document.body.appendChild(x);
-    x.addEventListener('change',e=>{const i=e.target.id,v=e.target.value;if(!F)return;if(i==='xm_div'){F.div=v;F.a=F.b=F.w='';draw()}else if(i==='xm_day'){F.day=+v;Object.assign(F,openTimes(F.day));x.querySelector('#xm_t').value=F.t;draw()}else if(i==='xm_a'||i==='xm_b'||i==='xm_w'){F[i.slice(3)]=v;status()}else if(i==='xm_c'){F.c=+v;status()}else if(i==='xm_t'){F.t=v;status()}});
+    x.addEventListener('change',e=>{const i=e.target.id,v=e.target.value;if(!F)return;if(i==='xm_div'){F.div=v;F.a=F.b=F.w='';draw()}else if(i==='xm_a'||i==='xm_b'||i==='xm_w'){F[i.slice(3)]=v;status()}else if(i==='xm_c'){F.c=+v;status()}else if(i==='xm_t'){F.t=v;status()}});
     x.addEventListener('click',e=>{e.stopPropagation();if(e.target===x||e.target.id==='xm_no'){x.remove();F=null}else if(e.target.id==='xm_go')save()});draw()};
   const rpc=async(op,id,data)=>{try{const q=await window.SB2.rpc('extra_match',{p_code:adminCode(),p_op:op,p_id:id,p_data:data});return q&&!q.error?q.data:null}catch(e){return null}};
   const ERR={code:'Your admin code no longer works. Sign in again.',bad:'Not saved. Check the teams, court and time.',full:'That’s the limit of 60 extra matches.',started:'This match has started. Reset it to not started first, then delete it.'};
-  async function save(){if(!F||busy||!can())return;status();const b=document.getElementById('xm_go');if(!b||b.disabled)return;busy=true;b.disabled=true;const f={...F};
+  async function save(){if(!F||busy||!can())return;draw();const b=document.getElementById('xm_go');if(!b||b.disabled)return;busy=true;b.disabled=true;const f={...F};
     const r=await rpc('add',null,{div:f.div,a:f.a,b:f.b,w:f.w,c:f.c,day:f.day,t:f.t,by:myName()||''});busy=false;
     if(!r||!r.ok){b.disabled=false;toast(r?ERR[r.err]||ERR.bad:'No connection. Check Courts before trying again.');if(!r&&window.pollMatches)pollMatches(false);return}
     S.cfg={...S.cfg,extras:r.extras};bump();const x=document.getElementById('xm');if(x)x.remove();F=null;S.gday=f.day;render();toast('✓ Match added: Ct '+f.c+' at '+fmt(hm(f.day,f.t)))}
@@ -79,7 +94,11 @@
   window.vScorePublic=(function(o){return function(mi){const h=o.apply(this,arguments);return isX(mi)?put(h,NOTE):h}})(vScorePublic);
   window.vScore=(function(o){return function(){let h=o.apply(this,arguments);try{const mi=S.sel&&findMatch(S.sel);if(!isX(mi))return h;h=h.replace(' · Match 1 (#',' #').replace(/( #\d+)\)<br>/,'$1<br>');if(h.indexOf(NOTE)<0)h=put(h,NOTE);
       if(can()&&mi.st==='up')h+=`<div class="card"><div class="btns" style="margin:0"><button class="btn warn" data-act="xdel" data-id="${esc(mi.id)}">Delete this extra match</button></div></div>`}catch(e){}return h}})(vScore);
+  // ---------- division page, under the consolation matches: this division's extra matches + the button ----------
+  window.listView=(function(o){return function(p){let h=o.apply(this,arguments);try{if(!p||p.format!=='cons'||p.extra)return h;const X=allMatches().filter(m=>isX(m)&&(m.p.div||'')===(p.div||''));
+      if(X.length)h+=`<div class="b" style="margin:14px 2px 0;color:var(--deep);font-size:12px;text-transform:uppercase;letter-spacing:.5px">Extra matches</div><div class="legend" style="margin:2px 2px 0">These don’t count toward standings, seeding or the bracket.</div>`+X.map(m=>{const r=o.call(this,m.p),i=r.indexOf('<div class="mrow');return i<0?'':r.slice(i).replace('<span>'+esc(m.d.lab)+'</span>','<span>Extra Match '+esc(m.d.lab)+'</span>')}).join('');
+      if(can()&&poolDay(p)===xday())h+=`<div class="btns" style="margin-top:12px"><button class="btn pri" data-act="xadd" data-div="${esc(p.div||'')}">+ Add match</button></div>`}catch(e){}return h}})(listView);
   // ---------- Courts: + Add match ----------
-  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{if(S.view==='courts'&&can()&&!document.querySelector('.xmbtn')){const w=document.querySelector('.dghint')||document.querySelector('.gwrap');if(w){const b=document.createElement('button');b.className='btn pri xmbtn';b.dataset.act='xadd';b.textContent='+ Add match';w.parentNode.insertBefore(b,w)}}}catch(e){}return r}})(render);
+  window.render=(function(o){return function(){const r=o.apply(this,arguments);try{if(S.view==='courts'&&can()&&S.gday===xday()&&!document.querySelector('.xmbtn')){const w=document.querySelector('.dghint')||document.querySelector('.gwrap');if(w){const b=document.createElement('button');b.className='btn pri xmbtn';b.dataset.act='xadd';b.textContent='+ Add match';w.parentNode.insertBefore(b,w)}}}catch(e){}return r}})(render);
   try{bump();render()}catch(e){}}
  go()})();
