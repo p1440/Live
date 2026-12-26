@@ -151,3 +151,4 @@
   window.p1440Seeds={build,snap};
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p19load||window.OV)return;window.__p19load=1;var s=document.createElement('script');s.src='patch19.js?v='+Date.now();document.body.appendChild(s)})();
