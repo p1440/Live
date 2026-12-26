@@ -14,7 +14,14 @@
   window.allMatches=(function(o){return function(){const L=o.apply(this,arguments);if(L._ex)return L;L._ex=1;const X=(C().extras||[]).filter(x=>x&&teamOk(x.a)&&teamOk(x.b));if(!X.length)return L;
     const SL=slot();const key=mi=>{if(mi._k)return mi._k;const d=mi.d;const f=isX(mi)?(mi.m&&mi.m.time)||hm(mi.p.day,mi.p.sched[1].t):fixedTime(mi.p,mi.n);return f!=null?f:dayStart(poolDay(mi.p))+(d.stage!=null?d.stage-1:d.r?d.r-1:mi.n-1)*SL};
     X.map(make).sort((p,q)=>key(p)-key(q)).forEach(mi=>{const k=key(mi),dy=poolDay(mi.p);let i=L.length;while(i>0){const y=L[i-1],yd=poolDay(y.p);if(yd<dy||(yd===dy&&key(y)<=k))break;i--}L.splice(i,0,mi)});
-    L.forEach((mi,i)=>mi.seq=i);return L}})(allMatches);
+    L.forEach((mi,i)=>mi.seq=i);noBadges(memo);return L}})(allMatches);
+  // badges for results (sweep, upset, perfect day…) skip extra matches; the scorekeeper ones (Ace, Skyball, 10-4…) still count
+  const FUNB=['ace','sky','block','nectar','gator','ninja','boom','loose','trucker'];
+  function noBadges(M){if(window.OV||typeof window.allBadges!=='function'||M.bdg)return;
+    const calc=()=>{const L=M.all,keep=memo;const plain=()=>Object.defineProperty(M,'bdg',{value:undefined,writable:true,configurable:true,enumerable:true});let F,B;memo=M;
+      try{plain();F=allBadges();const X=L.filter(x=>!isX(x));X._wd=X._wf=X._ex=1;M.all=X;plain();B=allBadges()}finally{M.all=L;memo=keep}
+      Object.keys(F).forEach(id=>{const f=F[id].earned,b=(B[id]=B[id]||{earned:{},pend:{}}).earned;FUNB.forEach(k=>{if(f[k])b[k]=f[k]})});return M.bdg=B};
+    Object.defineProperty(M,'bdg',{configurable:true,enumerable:true,get:calc,set:v=>{const B=calc();if(v&&v!==B){Object.keys(v).forEach(k=>delete v[k]);Object.assign(v,B)}}})}
   // planned times: everyone else's are worked out as if the extras weren't there
   window.schedTimes=(function(o){return function(){if(memo.sch)return memo.sch;const L=allMatches();const X=L.filter(isX);if(!X.length)return o.apply(this,arguments);
     const B=L.filter(x=>!isX(x));B._wd=B._wf=B._ex=1;let R;memo.all=B;try{R=o.apply(this,arguments)}finally{memo.all=L}X.forEach(mi=>{R[mi.id]=(mi.m&&mi.m.time)||hm(mi.p.day,mi.p.sched[1].t)});return R}})(schedTimes);
