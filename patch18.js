@@ -10,7 +10,10 @@
   '#ovl .sbb{background:#c97a00;color:#fff;padding:1vw 3vw;font-size:3.7vw;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ovl .sbb.med{background:#b42318}#ovl .sbm{padding:2vw 3vw;font-size:4vw;font-weight:700}#ovl .sbf{padding:.9vw 3vw;font-size:3.4vw;font-weight:700;color:#5c7480;border-top:.35vw solid #e1e8ea}#ovl .sbs{display:flex;align-items:center;justify-content:flex-end;gap:1.6vw;padding:0 3vw 1.5vw;font-size:3.1vw;color:#5c7480}#ovl .sbs img{height:4.4vw;max-width:26vw;object-fit:contain}#ovl .sbs .wm{font-weight:800;font-size:3.4vw;color:#0f5b73}';document.head.appendChild(st)}
  const key=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
  const yr=n=>{const v=((C()||{}).gy||{})[key(n)];return v?`<span class="y">’${String(v).padStart(2,'0')}</span>`:''};
- function board(){if(!S.cfg)return'';const mi=ovPick(),o=window.OV;const L=spons().filter(x=>x.img||x.name),sp=L.length?L[Math.floor(now()/10000)%L.length]:null;
+ // "Presented by" rotation on the overlay: the event's partners, plus Athlead (Allen, Dec 26). Pool cards and brackets keep only the event's partners.
+ const partners=()=>{const L=spons().filter(x=>x.img||x.name);return L.some(x=>/athlead/i.test(x.name||''))?L:[...L,{name:'Athlead',img:'athlead-logo.svg'}]};
+ ["athlead-logo.svg"].forEach(u=>{new Image().src=u});
+ function board(){if(!S.cfg)return'';const mi=ovPick(),o=window.OV;const L=partners(),sp=L.length?L[Math.floor(now()/10000)%L.length]:null;
   const spH=sp?`<div class="sbs"><span>Presented by</span>${sp.img?`<img src="${esc(sp.img)}" alt="${esc(sp.name||'')}" onerror="spErr(this)">`:`<span class="wm">${esc(sp.name)}</span>`}</div>`:'';
   if(!mi)return`<div class="sbc"><div class="sbh"><span class="p">p1440 LIVE</span>${o.team?'':'<span>Court '+o.court+'</span>'}</div><div class="sbm">${o.team?esc(tname(o.team))+'<br>':''}No match scheduled yet</div>${spH}</div>`;
   const m=mi.m||blankMatch(),t=tally(m),sets=m.sets||[[0,0],[0,0],[0,0]],cur=Math.min(t.cur,2),fin=mi.st==='final',live=mi.st==='live';let sv=null;try{sv=live?serverNow(m):null}catch(e){}
