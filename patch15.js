@@ -115,3 +115,4 @@
   try{bump();render()}catch(e){}}
  go()})();
 (function(){if(location.protocol.indexOf('http')!==0||window.__p16load||window.OV)return;window.__p16load=1;var s=document.createElement('script');s.src='patch16.js?v='+Date.now();document.body.appendChild(s)})();
+(function(){if(location.protocol.indexOf('http')!==0||!window.OV||window.__p18load)return;window.__p18load=1;var s=document.createElement('script');s.src='patch18.js?v='+Date.now();document.body.appendChild(s)})();
