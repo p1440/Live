@@ -11,6 +11,13 @@
   const make=x=>{const p={id:x.id,name:((x.div||'')+' Extra Match').trim(),div:x.div||'',day:+x.day||1,round:99,format:'cons',extra:true,size:2,slots:[{t:x.a},{t:x.b}],court:+x.c,courts:[+x.c],sched:{1:{c:+x.c,t:x.t}}};
     const id=x.id+'-1',m=S.matches[id]||null,a=(m&&m.swapA)||x.a,b=(m&&m.swapB)||x.b,defW=x.w&&teamOk(x.w)?x.w:null,work=(m&&(m.workOverride||m.workTeam))||defW;
     return{id,p,d:{n:1,lab:'#'+x.no,a:{s:0},b:{s:1},wk:null,xm:true,by:x.by},n:1,court:m&&m.court?+m.court:+x.c,a,b,work,defW,m,st:m&&m.finishedAt?'final':m&&m.startedAt?'live':'up',seq:0,wPending:false,aL:tname(a),bL:tname(b),swapped:!!(m&&(m.swapA||m.swapB)),wL:work?tname(work):'Assign work team'}};
+  // ---------- 4-team pools: who works Match 4 (Allen, Dec 25: only teams of that pool, and nobody works twice when it can be avoided) ----------
+  //  M1 seed 2, M2 loser of M1, M3 winner of M1 have worked by then; only seed 3 hasn't. Seed 3 lost M2 → seed 3 works M4 (win or lose in M3).
+  //  Seed 3 won M2 → it plays M4, both free teams have worked once already, so the loser of M3 works (can't be avoided).
+  {const m4=DEF.mod&&DEF.mod[3];if(m4&&m4.wk&&m4.wk.l===3)m4.wk={l:3,s3:1};
+   const s3=p=>{const r=result(p,2);return r?(r.loser===slotTeam(p,2)?r.loser:null):undefined};
+   window.refTeam=(function(o){return function(p,r){if(r&&r.s3&&p){const t=s3(p);if(t)return t;if(t===undefined)return null}return o.apply(this,arguments)}})(refTeam);
+   window.refLabel=(function(o){return function(p,r){if(r&&r.s3&&p){const t=s3(p);if(t)return tname(t);if(t===undefined){const x=slotTeam(p,2);return(x?sur(tname(x)):'Seed 3')+' if they lose M2, otherwise Loser of M3'}}return o.apply(this,arguments)}})(refLabel)}
   // ---------- the match list: extras are slotted in by time after everything else is worked out ----------
   window.allMatches=(function(o){return function(){const L=o.apply(this,arguments);if(L._ex)return L;L._ex=1;const X=(C().extras||[]).filter(x=>x&&teamOk(x.a)&&teamOk(x.b));if(!X.length)return L;
     const SL=slot();const key=mi=>{if(mi._k)return mi._k;const d=mi.d;const f=isX(mi)?(mi.m&&mi.m.time)||hm(mi.p.day,mi.p.sched[1].t):fixedTime(mi.p,mi.n);return f!=null?f:dayStart(poolDay(mi.p))+(d.stage!=null?d.stage-1:d.r?d.r-1:mi.n-1)*SL};
@@ -94,6 +101,11 @@
   window.vScorePublic=(function(o){return function(mi){const h=o.apply(this,arguments);return isX(mi)?put(h,NOTE):h}})(vScorePublic);
   window.vScore=(function(o){return function(){let h=o.apply(this,arguments);try{const mi=S.sel&&findMatch(S.sel);if(!isX(mi))return h;h=h.replace(' · Match 1 (#',' #').replace(/( #\d+)\)<br>/,'$1<br>');if(h.indexOf(NOTE)<0)h=put(h,NOTE);
       if(can()&&mi.st==='up')h+=`<div class="card"><div class="btns" style="margin:0"><button class="btn warn" data-act="xdel" data-id="${esc(mi.id)}">Delete this extra match</button></div></div>`}catch(e){}return h}})(vScore);
+  // Team Page "What's next": a team that may have to work Match 4 of its 4-team pool sees it
+  window.vTeam=(function(o){return function(){const h=o.apply(this,arguments);try{const id=S.team;const AM=allMatches();const nx=AM.find(m=>m.p.format==='mod'&&m.st!=='final'&&(m.a===id||m.b===id));if(!nx||!DEF.mod[3].wk.s3)return h;
+      const m4=AM.find(m=>m.p===nx.p&&m.n===4);if(!m4||m4.st!=='up'||(m4.m&&m4.m.workOverride))return h;const w='work M4 at ~'+fmt(estimates()[m4.id])+' · Ct '+m4.court;const third=slotTeam(nx.p,2)===id;
+      if(nx.n===2&&third)return h.replace(/(<div class="l"><b>Lose<\/b> → (?:(?!<\/div>).)*)(<\/div>)/,'$1, then '+w+'$2');
+      if(nx.n===3&&(third||(result(nx.p,2)||{}).winner===slotTeam(nx.p,2)))return h.replace(/(<div class="next"><div class="t">What’s next<\/div>)/,'$1<div class="l">'+(third?'<b>After this match</b> → ':result(nx.p,2)&&result(nx.p,2).winner===slotTeam(nx.p,2)?'<b>Lose</b> → ':'')+w+'</div>')}catch(e){}return h}})(vTeam);
   // ---------- division page, under the consolation matches: this division's extra matches + the button ----------
   window.listView=(function(o){return function(p){let h=o.apply(this,arguments);try{if(!p||p.format!=='cons'||p.extra)return h;const X=allMatches().filter(m=>isX(m)&&(m.p.div||'')===(p.div||''));
       if(X.length)h+=`<div class="b" style="margin:14px 2px 0;color:var(--deep);font-size:12px;text-transform:uppercase;letter-spacing:.5px">Extra matches</div><div class="legend" style="margin:2px 2px 0">These don’t count toward standings, seeding or the bracket.</div>`+X.map(m=>{const r=o.call(this,m.p),i=r.indexOf('<div class="mrow');return i<0?'':r.slice(i).replace('<span>'+esc(m.d.lab)+'</span>','<span>Extra Match '+esc(m.d.lab)+'</span>')}).join('');
