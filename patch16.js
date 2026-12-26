@@ -58,3 +58,4 @@
       const add=X.map(m=>`<div class="l"><b>${m.m.workRef.r==='w'?'Win':'Lose'}</b> → work ${esc(nameOf(m,nx))} at ~${fmt(estimates()[m.id])} · Ct ${m.court}</div>`).join('');return h.replace(/(<div class="next"><div class="t">What’s next<\/div>)/,(q)=>q+add)}catch(e){return h}}})(vTeam);
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p17load||window.OV)return;window.__p17load=1;var s=document.createElement('script');s.src='patch17.js?v='+Date.now();document.body.appendChild(s)})();
