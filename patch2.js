@@ -21,6 +21,9 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
   const scode=()=>lsg('p1440scode')||'';
   const SY=window.SY={pend:{},srv:{},ver:{},busy:{},since:null,cfgAt:null,clearedAt:undefined,state:'ok',blocked:false,merged:0};
   try{const p=JSON.parse(lsg('p1440pend')||'{}');if(p&&typeof p==='object')SY.pend=p}catch(e){}
+  // Dec 25: one scorer per match. This phone's id (public part.secret part); the server keeps which phone owns a match.
+  let DEV=lsg('p1440dev');if(!/^[a-z0-9]{8,20}\.[a-z0-9]{20,64}$/.test(DEV||'')){const rs=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>'abcdefghijklmnopqrstuvwxyz012345'[x&31]).join('')};DEV=rs(12)+'.'+rs(32);lss('p1440dev',DEV)}
+  const MYK=DEV.split('.')[0];SY.dev=DEV;SY.k=MYK;const isMine=m=>!!(m&&m.own&&m.own.k===MYK);
   const persist=()=>lss('p1440pend',Object.keys(SY.pend).length?JSON.stringify(SY.pend):null);
 
   // ---------- styles ----------
@@ -74,7 +77,7 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
     (l.timeouts||[]).forEach(t=>{const k=key(t);if(map[k]){if(t.end&&!map[k].end)map[k].end=t.end}else if(!(b.timeouts||[]).some(x=>key(x)===k))map[k]=clone(t)});
     out.timeouts=Object.values(map).sort((a,c)=>a.start-c.start);
     const lk=x=>x.at+'|'+x.k+'|'+x.by;const lm={};(r.log||[]).concat(l.log||[]).forEach(x=>{lm[lk(x)]=x});out.log=Object.values(lm).sort((a,c)=>a.at-c.at).slice(-80);
-    const skip=new Set(['sets','timeouts','log','v','by','updatedAt']);
+    const skip=new Set(['sets','timeouts','log','v','by','updatedAt','own','adm','sid']);
     new Set([...Object.keys(l),...Object.keys(b)]).forEach(k=>{if(skip.has(k))return;if(cz(l[k])!==cz(b[k])){if(l[k]===undefined)delete out[k];else out[k]=clone(l[k])}});
     out.by=l.by||r.by;out.updatedAt=Math.max(l.updatedAt||0,r.updatedAt||0);return out}
   window.merge3=merge3;
@@ -87,21 +90,33 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
   function kick(id){if(SY.busy[id]||SY.blocked)return;SY.busy[id]=true;run(id).catch(()=>{}).finally(()=>{SY.busy[id]=false;pill()})}
   function kickAll(){Object.keys(SY.pend).forEach(kick);if(!Object.keys(SY.pend).length)setState('ok')}
   window.kickAll=kickAll;
+  // points that no longer count (another phone or an admin has the match): show the server's score and tell the scorer
+  function dropped(id,mine,remote,why){delete SY.pend[id];SY.srv[id]=remote;SY.ver[id]=+(remote||{}).v||0;S.matches={...S.matches,[id]:remote};persist();bump();render();if(!Object.keys(SY.pend).length)setState('ok');
+    if(window.onScoreDropped)window.onScoreDropped(id,mine,remote,why)}
+  SY.adopt=(id,data)=>{SY.srv[id]=data;SY.ver[id]=+data.v||0;S.matches={...S.matches,[id]:data};bump();render()};SY.code=()=>realAdmin()&&adminCode()?adminCode():scode();
   async function run(id){let delay=1000;
     while(SY.pend[id]&&!SY.blocked){const p=SY.pend[id];const sent=p.data;const isTi=id.startsWith('ti-');
       const code=isTi?(realAdmin()&&adminCode()?adminCode():(typeof livePass==='function'?livePass(id.slice(3)):'')):(realAdmin()&&adminCode()?adminCode():scode());
-      let r;try{r=await SB.rpc('save_match',{p_code:code,p_id:id,p_data:sent,p_base:p.ver||0})}catch(e){r={error:e}}
+      const sid=Math.random().toString(36).slice(2,10);p.sids=(p.sids||[]).slice(-7).concat([sid]);persist();
+      let r;try{r=await SB.rpc('save_match',{p_code:code,p_id:id,p_data:isTi?sent:{...sent,sid},p_base:p.ver||0,p_dev:DEV})}catch(e){r={error:e}}
+      if(!SY.pend[id])return;
       if(r.error){setState('offline');await sleep(delay);delay=Math.min(delay*2,15000);continue}
       const d=r.data||{};
-      if(d.ok){const sv=Object.assign(clone(sent),{v:d.v});SY.srv[id]=sv;SY.ver[id]=d.v;
-        if(SY.pend[id]&&SY.pend[id].data===sent)delete SY.pend[id];else if(SY.pend[id]){SY.pend[id].base=clone(sv);SY.pend[id].ver=d.v}
+      if(d.ok){const sv=Object.assign(clone(sent),{v:d.v});if(!isTi){sv.sid=sid;['own','adm'].forEach(k=>{if(d[k]!=null)sv[k]=d[k];else delete sv[k]})}SY.srv[id]=sv;SY.ver[id]=d.v;
+        if(SY.pend[id]&&SY.pend[id].data===sent){delete SY.pend[id];if(!isTi&&S.matches[id]===sent){S.matches={...S.matches,[id]:sv};bump()}}else if(SY.pend[id]){SY.pend[id].base=clone(sv);SY.pend[id].ver=d.v;SY.pend[id].sids=[]}
         persist();delay=1000;if(SY.state!=='ok'&&!Object.keys(SY.pend).length)setState('ok');else pill();continue}
       if(d.err==='conflict'){const remote=d.data;
         if(remote==null&&(p.ver||0)>0){delete SY.pend[id];delete SY.srv[id];SY.ver[id]=0;const mm={...S.matches};delete mm[id];S.matches=mm;persist();bump();render();toast('That match was reset at the desk');continue}
-        const merged=merge3(p.base,SY.pend[id].data,remote);SY.srv[id]=remote;SY.ver[id]=d.v||0;SY.pend[id]={data:merged,base:remote?clone(remote):null,ver:d.v||0};
-        S.matches={...S.matches,[id]:merged};persist();bump();render();if(!isTi){SY.merged++;toast('Combined with another scorer’s entry on this court')}continue}
+        const admin=realAdmin()&&!!adminCode();
+        // an admin changed the score (or someone took over) since this phone's last save: that score stands, nothing is added twice
+        if(!isTi&&remote&&!admin&&(+remote.adm||0)>(+((p.base||{}).adm)||0)){dropped(id,SY.pend[id].data,remote,'adm');continue}
+        // our own earlier save did land (only its answer was lost), or this phone is the match's only scorer: our copy is the score
+        const landed=!isTi&&remote&&remote.sid&&(p.sids||[]).includes(remote.sid);const sole=!isTi&&isMine(remote)&&isMine(p.base);
+        const merged=landed?merge3(remote,SY.pend[id].data,remote):merge3(p.base,SY.pend[id].data,remote);if(sole)merged.sets=clone(SY.pend[id].data.sets);SY.srv[id]=remote;SY.ver[id]=d.v||0;SY.pend[id]={data:merged,base:remote?clone(remote):null,ver:d.v||0};
+        S.matches={...S.matches,[id]:merged};persist();bump();render();if(!isTi&&!landed&&!sole){SY.merged++;toast('Combined with another scorer’s entry on this court')}continue}
       if(d.err==='code'){SY.blocked=true;setState('code');askScorerCode();return}
       if(d.err==='verify'){delete SY.pend[id];const sv=SY.srv[id];const mm={...S.matches};if(sv)mm[id]=sv;else delete mm[id];S.matches=mm;persist();bump();render();toast('🔐 Verify on your team page to change 🎥 ✏️');continue}
+      if(d.err==='owned'){dropped(id,SY.pend[id].data,d.data,'own');continue}
       if(d.err==='locked'){delete SY.pend[id];const sv=SY.srv[id];const mm={...S.matches};if(sv)mm[id]=sv;else delete mm[id];S.matches=mm;persist();bump();render();toast('🔒 This pool is locked. Ask the Tour Director to change a score.');continue}
       if(d.err==='bad'){delete SY.pend[id];persist();toast('That change couldn’t be saved');continue}
       setState('offline');await sleep(delay);delay=Math.min(delay*2,15000)}}
@@ -109,7 +124,7 @@ const V2=(function(){try{if(/[?&]v2=1\b/.test(location.search))localStorage.setI
   window.render=(function(o){return function(){mark();const ids=Object.keys(SY.pend);if(ids.length){let ch=false;const mm={...S.matches};ids.forEach(id=>{const cur=mm[id],pd=SY.pend[id].data;if(cur!==pd&&(!cur||(+cur.updatedAt||0)<(+pd.updatedAt||0))){mm[id]=pd;ch=true}});if(ch){S.matches=mm;bump()}}const r=o.apply(this,arguments);pill();return r}})(render);
   window.renderNav=(function(o){return function(){mark();return o.apply(this,arguments)}})(renderNav);
   // undo ignores the server's version number and the hidden code marker
-  window.canon=(function(o){return function(x){if(x&&typeof x==='object'&&!Array.isArray(x)&&('v' in x||'adminHash' in x)){x={...x};delete x.v;delete x.adminHash}return o(x)}})(canon);
+  window.canon=(function(o){return function(x){if(x&&typeof x==='object'&&!Array.isArray(x)&&('v' in x||'adminHash' in x||'own' in x||'sid' in x)){x={...x};delete x.v;delete x.adminHash;delete x.own;delete x.adm;delete x.sid}return o(x)}})(canon);
 
   // ---------- reading: only what changed ----------
   let lastRole=null,mBusy=false,cBusy=false;
