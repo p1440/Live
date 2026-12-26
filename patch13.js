@@ -83,3 +83,4 @@
   window.__dg={get D(){return D}};
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p14load||window.OV)return;window.__p14load=1;var s=document.createElement('script');s.src='patch14.js?v='+Date.now();document.body.appendChild(s)})();
