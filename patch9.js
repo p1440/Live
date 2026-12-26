@@ -62,3 +62,5 @@
   try{if(S.view==='insights')render()}catch(e){}}
  go()})();
 (function(){if(location.protocol.indexOf('http')!==0||window.__p10load)return;window.__p10load=1;var s=document.createElement('script');s.src='patch10.js?v='+Date.now();document.body.appendChild(s)})();
+// Dec 25: the score overlay needs the extra matches too (everyone else gets patch15.js from patch14.js)
+(function(){if(location.protocol.indexOf('http')!==0||!window.OV||window.__p15load)return;window.__p15load=1;var s=document.createElement('script');s.src='patch15.js?v='+Date.now();document.body.appendChild(s)})();
