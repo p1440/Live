@@ -81,7 +81,14 @@
   const smsHref=(L,b)=>{const t=encodeURIComponent(b);return L.length>1?(ios?'sms:/open?addresses='+L.map(n=>'+1'+n).join(',')+'&body='+t:'sms:'+L.map(n=>'+1'+n).join(',')+'?body='+t):'sms:+1'+L[0]+(ios?'&':'?')+'body='+t};
   const smsBody=id=>{const w=me()||{},who=[w.first,w.last].filter(Boolean).join(' '),hi='Hi, this is '+(who?who+' with p1440':'p1440')+'. ';try{const E=estimates(),L=allMatches().filter(m=>m.a===id||m.b===id),f=L.filter(m=>E[m.id]).sort((a,b)=>E[a.id]-E[b.id])[0];
       if(f&&f.st==='up'&&now()<E[f.id])return hi+'Please confirm that '+pnames(id).join(' and ')+' are playing in the Winter Championships. First match: '+new Date(E[f.id]).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' at '+new Date(E[f.id]).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+' on Court '+f.court+'. Please reply YES to confirm. Thank you!'}catch(e){}return hi};
-  window.callLinks=(function(o){return function(id){const h=o.apply(this,arguments);try{const P=(S.contacts&&S.contacts.teams&&S.contacts.teams[id])||[],b=smsBody(id),par=[...new Set(P.map(p=>num(p.parent)||num(p.phone)).filter(Boolean))];
+  // A number staff let in from Families replaces the registration number on this sheet (Allen, Dec 26). Matched by the player's name, or by last name for a parent.
+  //  Only what is shown changes: the registration number stays in the contacts, so it can still verify. No match (a different last name, or sisters): listed by itself, not in the group text.
+  const mergeCt=L=>{const base=L.filter(p=>p.src!=='signin').map(p=>({...p})),used={},rest=[],ln=n=>key(n).split(' ').pop();
+    L.filter(p=>p.src==='signin').sort((a,b)=>(b.added||0)-(a.added||0)).forEach(a=>{const n=String(a.name||'').replace(/ \((parent, )?added by staff\)$/,''),isP=!!a.parent;let M=base.filter(p=>key(p.name)===key(n));if(!M.length&&isP)M=base.filter(p=>ln(p.name)===ln(n));
+      const i=M.length===1?base.indexOf(M[0]):-1,u=i+(isP?'a':'p');if(i<0||used[u]){rest.push({...a,extra:1});return}used[u]=1;const p=base[i];
+      if(isP){if(!used[i+'p']&&num(p.phone)===num(p.parent))p.phone='';p.parent=a.parent}else p.phone=a.phone});return base.concat(rest)};
+  window.callLinks=(function(o){return function(id){const c0=S.contacts,P=mergeCt((c0&&c0.teams&&c0.teams[id])||[]);let h;try{if(c0&&c0.teams)S.contacts={...c0,teams:{...c0.teams,[id]:P}};h=o.apply(this,arguments)}finally{S.contacts=c0}
+    try{const b=smsBody(id),par=[...new Set(P.filter(p=>!p.extra).map(p=>num(p.parent)||num(p.phone)).filter(Boolean))];
       const each=h.replace(/<a([^>]*)href="tel:([^"]+)">([\s\S]*?)<\/a>/g,(x,a,t)=>{const n=num(t);return n?x+`<a${a}href="${esc(smsHref([n],b))}" aria-label="Text this number">💬 Text</a>`:x});
       return(par.length>1?`<div class="btns" style="margin:4px 0 8px"><a class="btn pri" style="text-decoration:none" href="${esc(smsHref(par,b))}">💬 Text both parents</a></div>`:'')+each}catch(e){return h}}})(callLinks);
   try{bump();render()}catch(e){}}
