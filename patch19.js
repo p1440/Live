@@ -75,14 +75,14 @@
   window.vCourts=(function(o){return function(){const h=o.apply(this,arguments);if(!superView()||!shut())return h;return`<div class="card"><h2>🔒 Scoring opens ${openTxt()}</h2><div class="sm mut">Until then only admins can start or score a match. It opens by itself. Families can still sign in and get their overlay and 🎥 links.</div><div class="btns" style="margin-top:8px"><button class="btn" data-act="opennow">Open scoring now</button></div></div>`+h}})(vCourts);
   A.opennow=()=>{if(!superView()||!shut()||!confirm('Open scoring now for everyone with the code?'))return;const c=clone(C());delete c.openAt;saveCfg(c);toast('Scoring is open')};
   {let was=null;setInterval(()=>{const x=shut();if(was&&!x)render();was=x},5000)}
-  // ---------- 📞 sheet: text too (Allen, Dec 26). "Text both parents" opens one group text, already written; nothing is sent until you tap send ----------
+  // ---------- 📞 sheet: text too (Allen, Dec 26). "Text whole team" (players, parents, anyone staff added) or "Parents only" opens one group text, already written; nothing is sent until you tap send ----------
   const num=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='1')d=d.slice(1);return d.length===10?d:''};
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
   const smsHref=(L,b)=>{const t=encodeURIComponent(b);return L.length>1?(ios?'sms:/open?addresses='+L.map(n=>'+1'+n).join(',')+'&body='+t:'sms:'+L.map(n=>'+1'+n).join(',')+'?body='+t):'sms:+1'+L[0]+(ios?'&':'?')+'body='+t};
   const smsBody=id=>{const w=me()||{},who=[w.first,w.last].filter(Boolean).join(' '),hi='Hi, this is '+(who?who+' with p1440':'p1440')+'. ';try{const E=estimates(),L=allMatches().filter(m=>m.a===id||m.b===id),f=L.filter(m=>E[m.id]).sort((a,b)=>E[a.id]-E[b.id])[0];
       if(f&&f.st==='up'&&now()<E[f.id])return hi+'Please confirm that '+pnames(id).join(' and ')+' are playing in the Winter Championships. First match: '+new Date(E[f.id]).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' at '+new Date(E[f.id]).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+' on Court '+f.court+'. Please reply YES to confirm. Thank you!'}catch(e){}return hi};
   // A number staff let in from Families replaces the registration number on this sheet (Allen, Dec 26). Matched by the player's name, or by last name for a parent.
-  //  Only what is shown changes: the registration number stays in the contacts, so it can still verify. No match (a different last name, or sisters): listed by itself, not in the group text.
+  //  Only what is shown changes: the registration number stays in the contacts, so it can still verify. No match (a different last name, or sisters): listed by itself; it gets the whole-team text but not "Parents only".
   const mergeCt=L=>{const base=L.filter(p=>p.src!=='signin').map(p=>({...p})),used={},rest=[],ln=n=>key(n).split(' ').pop();
     L.filter(p=>p.src==='signin').sort((a,b)=>(b.added||0)-(a.added||0)).forEach(a=>{const n=String(a.name||'').replace(/ \((parent, )?added by staff\)$/,''),isP=!!a.parent;let M=base.filter(p=>key(p.name)===key(n));if(!M.length&&isP)M=base.filter(p=>ln(p.name)===ln(n));
       const i=M.length===1?base.indexOf(M[0]):-1,u=i+(isP?'a':'p');if(i<0||used[u]){rest.push({...a,extra:1});return}used[u]=1;const p=base[i];
@@ -90,6 +90,8 @@
   window.callLinks=(function(o){return function(id){const c0=S.contacts,P=mergeCt((c0&&c0.teams&&c0.teams[id])||[]);let h;try{if(c0&&c0.teams)S.contacts={...c0,teams:{...c0.teams,[id]:P}};h=o.apply(this,arguments)}finally{S.contacts=c0}
     try{const b=smsBody(id),par=[...new Set(P.filter(p=>!p.extra).map(p=>num(p.parent)||num(p.phone)).filter(Boolean))];
       const each=h.replace(/<a([^>]*)href="tel:([^"]+)">([\s\S]*?)<\/a>/g,(x,a,t)=>{const n=num(t);return n?x+`<a${a}href="${esc(smsHref([n],b))}" aria-label="Text this number">💬 Text</a>`:x});
-      return(par.length>1?`<div class="btns" style="margin:4px 0 8px"><a class="btn pri" style="text-decoration:none" href="${esc(smsHref(par,b))}">💬 Text both parents</a></div>`:'')+each}catch(e){return h}}})(callLinks);
+      // whole team: both players, both parents and anyone staff added. One text per number.
+      const everyone=[...new Set(P.flatMap(p=>[num(p.parent),num(p.phone)]).filter(Boolean))],bt=(L,c,t)=>`<a class="btn${c}" style="text-decoration:none" href="${esc(smsHref(L,b))}">${t}</a>`;
+      return(everyone.length>1?`<div class="btns" style="margin:4px 0 8px">${bt(everyone,' pri','💬 Text whole team ('+everyone.length+')')}${par.length>1&&par.length<everyone.length?bt(par,'','Parents only'):''}</div>`:'')+each}catch(e){return h}}})(callLinks);
   try{bump();render()}catch(e){}}
  go()})();
