@@ -1,7 +1,12 @@
 // © 2026 p1440. All rights reserved. Proprietary software: no license is granted to copy, modify, or reuse this code. See LICENSE.
 // p1440 Live — patch9.js (Dec 23). Loaded by patch7.js.
+//  📱 Dec 28: Phones open now (pinged in the last 2 minutes) + today's peak, at the top of the scorecard; refreshes every 30 s.
 //  📊 Event Scorecard: top of Insights, super admin only. Families, college coaches, video, score bug, matches, sponsors,
 //     each with a first-event target. Server numbers come from event_scorecard (super code); video links and matches are counted here.
+// Dec 28: 📱 every open page (overlays too) pings app_beat once a minute while it's on screen, so the super admin can see phones open now.
+(function(){if(location.protocol.indexOf('http')!==0||window.__beat)return;window.__beat=1;
+ const go=()=>{try{if(document.visibilityState==='hidden'||!window.SB2||typeof visitorId!=='function')return;window.SB2.rpc('app_beat',{p_visitor:visitorId(),p_ov:!!window.OV}).then(()=>{},()=>{})}catch(e){}};
+ setTimeout(go,5000);setInterval(go,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')go()})})();
 (function(){if(window.__p9||window.OV)return;window.__p9=1;
  let tries=0;
  function go(){if(!(window.__p7&&typeof window.superView==='function'&&typeof vInsights==='function'&&typeof allMatches==='function'&&typeof pinfo==='function')){if(++tries<300)setTimeout(go,150);return}
@@ -13,7 +18,8 @@
    '.scseg{display:flex;gap:6px;margin:0 0 8px}.scseg button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-weight:700;font-size:13px}.scseg button.on{background:var(--deep);border-color:var(--deep);color:#fff}'+
    '.scbig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}.scbig div{background:#f2f7f8;border-radius:12px;padding:8px;text-align:center}.scbig b{display:block;font-size:22px;color:var(--deep)}.scbig span{font-size:11.5px;color:var(--mut);font-weight:700}';
   document.head.appendChild(st);
-  const SC={d:undefined,at:0,mode:'all',busy:false};
+  const SC={d:undefined,at:0,mode:'all',busy:false};const ON={d:null,at:0};
+  async function loadOn(){ON.at=Date.now();try{const r=await window.SB2.rpc('app_online',{p_code:adminCode()});ON.d=r&&!r.error?r.data:null}catch(e){}if(S.view==='insights')render()}
   const esc2=s=>typeof esc==='function'?esc(s):String(s);
   async function load(){if(SC.busy)return;SC.busy=true;try{let since=null;const d1=(C()||{}).eventDate;if(SC.mode==='event'&&d1)since=d1+'T04:00:00Z';
      const r=await window.SB2.rpc('event_scorecard',{p_code:adminCode(),p_since:since});SC.d=r&&!r.error&&r.data&&r.data.ok?r.data:{err:1}}catch(e){SC.d={err:1}}
@@ -30,6 +36,9 @@
   function card(){const L=local();const d=SC.d;
     let h=`<div class="card scd"><h2>📊 Event Scorecard<span class="sp" style="flex:1"></span><button class="nb" data-act="scref" style="font-size:13px">Refresh</button></h2>`;
     h+=`<div class="scseg"><button class="${SC.mode==='all'?'on':''}" data-act="scmode" data-v="all">Leading up + event</button><button class="${SC.mode==='event'?'on':''}" data-act="scmode" data-v="event">Event days only</button></div>`;
+    {const o=ON.d;const fT=t=>{try{return new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}catch(e){return''}};const lim=500;
+      h+=`<div style="background:#0a202c;color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 10px"><div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:800;letter-spacing:.4px">📱 PHONES OPEN NOW</span><span style="flex:1"></span><b style="font-size:26px">${o?o.now:'…'}</b></div>`+
+        (o?`<div style="font-size:12.5px;opacity:.85;margin-top:2px">Peak today ${o.peak}${o.peakAt?' at '+fT(o.peakAt):''} · ${o.overlays} score bug streams · live-update limit ${lim} with the spend cap on</div>`+(o.now>=lim*0.8?`<div style="margin-top:6px;background:#b42318;border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:700">Close to the ${lim} limit. Phones over it refresh every 2 minutes. Turn off the Supabase spend cap to raise it to 10,000.</div>`:''):'')+`</div>`}
     if(d===undefined||d===null)h+='<div class="sm mut">Loading…</div>';
     else if(d.err)h+='<div class="sm mut">Couldn’t load. Tap Refresh.</div>';
     else{const si=d.signins||{};const c=d.coaches||{},cs=d.csaves||{};
@@ -56,7 +65,7 @@
       h+='<div class="sm mut" style="margin-top:8px">Every score page and score bug stream also shows “Presented by” your partners.</div>'}
     return h+'</div>'}
   window.vInsights=(function(o){return function(){const h=o.apply(this,arguments);if(!(window.superView&&superView()))return h;
-    if(SC.d===undefined||(Date.now()-SC.at>60000&&!SC.busy))load();return card()+h}})(vInsights);
+    if(SC.d===undefined||(Date.now()-SC.at>60000&&!SC.busy))load();if(Date.now()-ON.at>30000)loadOn();return card()+h}})(vInsights);
   try{if(S.view==='insights')render()}catch(e){}}
  go()})();
 (function(){if(location.protocol.indexOf('http')!==0||window.__p10load)return;window.__p10load=1;var s=document.createElement('script');s.src='patch10.js?v='+Date.now();document.body.appendChild(s)})();
