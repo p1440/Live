@@ -95,3 +95,4 @@
       return(everyone.length>1?`<div class="btns" style="margin:4px 0 8px">${bt(everyone,' pri','💬 Text whole team ('+everyone.length+')')}${par.length>1&&par.length<everyone.length?bt(par,'','Parents only'):''}</div>`:'')+each}catch(e){return h}}})(callLinks);
   try{bump();render()}catch(e){}}
  go()})();
+(function(){if(location.protocol.indexOf('http')!==0||window.__p20load)return;window.__p20load=1;var s=document.createElement('script');s.src='patch20.js?v='+Date.now();document.body.appendChild(s)})();
