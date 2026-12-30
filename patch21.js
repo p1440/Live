@@ -37,3 +37,5 @@
  }
  go();
 })();
+
+(function(){if(location.protocol.indexOf('http')!==0||window.__p22load)return;window.__p22load=1;var s=document.createElement('script');s.src='patch22.js?v='+Date.now();document.body.appendChild(s)})();
