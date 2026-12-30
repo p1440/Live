@@ -21,3 +21,5 @@
   try{for(const k in memo)delete memo[k]}catch(e){}
   try{bump();render()}catch(e){}}
  go()})();
+
+(function(){if(location.protocol.indexOf('http')!==0||window.__p21load)return;window.__p21load=1;var s=document.createElement('script');s.src='patch21.js?v='+Date.now();document.body.appendChild(s)})();
